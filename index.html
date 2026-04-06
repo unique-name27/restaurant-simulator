@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🍽 Restaurant Sim — Pixel Edition</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<style>
+/* ========== RESET ========== */
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#09090f;color:#d4d4e8;
+  font-family:'Courier New',monospace;font-size:12px;
+  display:grid;
+  grid-template-rows:48px 1fr 52px;
+  grid-template-columns:200px 1fr;
+  grid-template-areas:"topbar topbar" "sidebar canvas" "qbar qbar";
+  height:100vh;overflow:hidden;
+}
+
+/* ========== TOPBAR ========== */
+#topbar{
+  grid-area:topbar;background:#0c0c1c;
+  border-bottom:2px solid #f59e0b;
+  display:flex;align-items:center;padding:0 12px;gap:8px;z-index:10;
+}
+#topbar h1{font-size:13px;font-weight:800;color:#f59e0b;letter-spacing:1px;white-space:nowrap;text-shadow:0 0 8px #f59e0b55;margin-right:4px}
+.tk{display:flex;flex-direction:column;align-items:center;min-width:52px}
+.tkl{font-size:7px;color:#4b5563;text-transform:uppercase;letter-spacing:.5px}
+.tkv{font-size:12px;font-weight:700}
+.tsep{width:1px;height:22px;background:#1e1e3a;flex-shrink:0}
+.tbtn{
+  background:#14142a;border:1px solid #2a2a48;border-radius:3px;
+  color:#d4d4e8;padding:4px 9px;font-size:10px;cursor:pointer;
+  font-family:'Courier New',monospace;transition:.1s;white-space:nowrap;
+}
+.tbtn:hover{border-color:#f59e0b;color:#f59e0b}
+.tbtn.on{background:#f59e0b;color:#000;border-color:#f59e0b;font-weight:700}
+.tbtn.danger{border-color:#ef444455;color:#ef4444}
+.spdg{display:flex;gap:2px}
+
+/* ========== SIDEBAR ========== */
+#sidebar{
+  grid-area:sidebar;background:#0c0c1c;border-right:2px solid #1a1a30;
+  padding:8px;overflow-y:auto;display:flex;flex-direction:column;gap:1px;
+}
+.shdr{font-size:7px;text-transform:uppercase;letter-spacing:1px;color:#3a3a5a;border-bottom:1px solid #1a1a30;padding-bottom:2px;margin:6px 0 4px}
+.shdr:first-child{margin-top:0}
+.srow{display:flex;align-items:center;margin-bottom:3px;gap:2px}
+.sico{font-size:11px;width:18px;flex-shrink:0}
+.sname{flex:1;font-size:10px;color:#6b7280}
+.adj{background:#14142a;border:1px solid #2a2a48;color:#d4d4e8;width:18px;height:18px;border-radius:2px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;font-family:'Courier New',monospace;padding:0;flex-shrink:0;line-height:1}
+.adj:hover{border-color:#f59e0b;color:#f59e0b}
+.sval{width:20px;text-align:center;font-weight:700;color:#f59e0b;font-size:12px;flex-shrink:0}
+.uwrap{width:100%;height:3px;background:#080812;border-radius:1px;overflow:hidden;margin:1px 0 4px}
+.ufill{height:100%;border-radius:1px;transition:width .3s,background .3s}
+.clbl{font-size:7px;color:#3a3a5a;text-align:right;margin-top:-3px;margin-bottom:4px}
+.krow{margin-bottom:5px}
+.kh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1px}
+.kl{font-size:8px;color:#4b5563}
+.kv{font-size:10px;font-weight:700}
+.kbw{height:3px;background:#080812;border-radius:1px;overflow:hidden}
+.kbf{height:100%;border-radius:1px;transition:width .4s,background .4s}
+.bnbox{background:#180808;border:1px solid #ef444433;border-radius:3px;padding:5px 7px;margin-bottom:5px;display:none}
+.bnbox h4{font-size:7px;text-transform:uppercase;letter-spacing:.5px;color:#ef4444;margin-bottom:2px}
+.bnbox p{font-size:9px;color:#fca5a5;line-height:1.5}
+.ins{background:#14142a;border-radius:2px;padding:3px 6px;margin-bottom:2px;font-size:8px;border-left:2px solid #3a3a5a;line-height:1.5}
+.ins.warn{border-color:#f59e0b}.ins.bad{border-color:#ef4444}.ins.good{border-color:#10b981}.ins.tip{border-color:#3b82f6}
+.pbtn{width:100%;text-align:left;background:#14142a;border:1px solid #2a2a48;border-radius:3px;color:#d4d4e8;padding:3px 6px;font-size:8px;cursor:pointer;margin-bottom:2px;font-family:'Courier New',monospace;line-height:1.4;transition:.1s}
+.pbtn:hover{border-color:#3b82f6;color:#93c5fd}
+.pbtn strong{display:block;font-size:9px}
+.pbtn span{color:#3a3a5a}
+.kmgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:5px}
+.km{background:#14142a;border-radius:2px;padding:3px 5px}
+.kml{font-size:7px;color:#3a3a5a;text-transform:uppercase}
+.kmv{font-size:11px;font-weight:700;margin-top:1px}
+
+/* ========== KEY / LEGEND ========== */
+.key-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-bottom:4px}
+.key-item{display:flex;align-items:center;gap:4px;font-size:7px;color:#9ca3af;padding:1px 0;overflow:hidden}
+.key-swatch{width:10px;height:10px;border-radius:1px;flex-shrink:0;border:1px solid rgba(255,255,255,0.07)}
+.key-char{width:10px;height:10px;border-radius:1px;flex-shrink:0;border:1px solid rgba(255,255,255,0.07);background:linear-gradient(to bottom,var(--hat) 45%,var(--body) 45%)}
+
+/* ========== FIRST PERSON OVERLAY ========== */
+#fp-wrap{display:none;position:fixed;inset:0;z-index:500;background:#000}
+#fp-hud{position:absolute;top:0;left:0;right:0;height:42px;background:rgba(0,0,0,0.78);display:flex;align-items:center;padding:0 12px;gap:8px;z-index:10;font-family:'Courier New',monospace;font-size:10px;color:#d4d4e8;border-bottom:1px solid #1a1a30}
+#fp-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fp-crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);color:#ffffff55;font-size:20px;pointer-events:none;z-index:20;text-shadow:0 0 6px #000;line-height:1}
+#fp-interact{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);display:none;background:rgba(0,0,0,0.78);border:1px solid #f59e0b66;border-radius:3px;padding:4px 14px;font-family:'Courier New',monospace;font-size:9px;color:#f59e0b;z-index:20;white-space:nowrap;pointer-events:none}
+#fp-speech{position:absolute;z-index:20;display:none;pointer-events:none;transition:left .1s,top .1s}
+.fp-bubble{background:rgba(8,8,24,0.94);border:1px solid #f59e0b;border-radius:4px;padding:7px 11px;font-family:'Courier New',monospace;font-size:10px;color:#d4d4e8;max-width:220px;line-height:1.6;box-shadow:0 4px 18px #00000099}
+.fp-bubble-role{font-size:7px;color:#f59e0b;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;font-weight:700}
+.fp-bubble-loading{color:#4b5563;font-style:italic}
+#fp-yumm{position:absolute;top:36%;left:50%;transform:translateX(-50%);display:none;font-size:56px;z-index:30;pointer-events:none;filter:drop-shadow(0 0 12px #f59e0baa)}
+#fp-api-key{background:#0d0d20;border:1px solid #2a2a48;border-radius:3px;color:#d4d4e8;padding:2px 7px;font-size:9px;width:162px;font-family:'Courier New',monospace;outline:none}
+#fp-api-key:focus{border-color:#f59e0b}
+.fp-hint{color:#8888aa;font-size:8px;padding:2px 5px;background:#0d0d20;border-radius:2px;white-space:nowrap}
+
+/* ========== CANVAS AREA ========== */
+#game-area{grid-area:canvas;position:relative;overflow:hidden;background:#09090f}
+#gameCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* ========== QUEUE BAR ========== */
+#qbar{
+  grid-area:qbar;background:#0c0c1c;border-top:2px solid #1a1a30;
+  padding:4px 12px;display:flex;align-items:center;gap:4px;overflow-x:auto;flex-shrink:0;
+}
+.qs{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.qc{font-size:13px;font-weight:800;line-height:1;min-width:16px;text-align:center}
+.ql{font-size:6px;color:#3a3a5a;text-transform:uppercase;white-space:nowrap;letter-spacing:.2px;margin-top:1px}
+.qa{color:#2a2a4a;font-size:9px;flex-shrink:0;margin:0 1px}
+#door-banner{background:#180c04;border:1px solid #ea580c;border-radius:2px;padding:1px 6px;font-size:7px;color:#fb923c;text-align:center;margin-left:4px;flex-shrink:0;display:none}
+
+/* ========== OVERLAYS ========== */
+#tooltip{position:fixed;pointer-events:none;background:#080818;border:1px solid #2a2a48;border-radius:3px;padding:5px 8px;font-size:9px;color:#d4d4e8;line-height:1.5;max-width:200px;z-index:999;display:none;box-shadow:0 4px 16px #00000088;font-family:'Courier New',monospace}
+#tooltip strong{color:#f59e0b;display:block;margin-bottom:2px;font-size:10px}
+#walkout-toast{position:fixed;bottom:18px;right:18px;background:#7f1d1d;border:1px solid #ef4444;border-radius:3px;padding:5px 11px;font-size:10px;color:#fca5a5;z-index:800;display:none;pointer-events:none;font-family:'Courier New',monospace;box-shadow:0 4px 16px #00000088}
+@keyframes toast-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toast-out{from{opacity:1}to{opacity:0}}
+#walkout-toast.show{display:block;animation:toast-in .2s ease}
+#walkout-toast.hide{animation:toast-out .4s ease forwards}
+#modal-overlay{position:fixed;inset:0;background:#000000bb;z-index:900;display:none;align-items:center;justify-content:center}
+#modal-overlay.open{display:flex}
+#modal-box{background:#0c0c1c;border:1px solid #2a2a48;border-radius:5px;padding:20px 22px;max-width:420px;width:90%;font-family:'Courier New',monospace}
+#modal-box h2{font-size:13px;margin-bottom:3px;color:#f59e0b}
+#modal-box .m-sub{font-size:7px;color:#3a3a5a;margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+#modal-box .m-body{font-size:10px;line-height:1.7;margin-bottom:10px;color:#d4d4e8}
+#modal-box .m-watch{background:#14142a;border-radius:3px;padding:6px 9px;font-size:9px;line-height:1.6;margin-bottom:12px}
+#modal-box .m-watch strong{color:#f59e0b;display:block;margin-bottom:2px;font-size:7px;text-transform:uppercase;letter-spacing:.4px}
+.mbtn-row{display:flex;gap:6px;justify-content:flex-end}
+.mbtn{background:#14142a;border:1px solid #2a2a48;border-radius:3px;color:#d4d4e8;padding:5px 13px;font-size:10px;cursor:pointer;font-family:'Courier New',monospace;transition:.1s}
+.mbtn:hover{border-color:#6b7280}
+.mbtn.primary{background:#f59e0b;color:#000;border-color:#f59e0b;font-weight:700}
+.mbtn.primary:hover{background:#fbbf24}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2a2a48;border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ========== FIRST PERSON OVERLAY ========== -->
+<div id="fp-wrap">
+  <canvas id="fp-canvas"></canvas>
+  <div id="fp-hud">
+    <span style="color:#f59e0b;font-weight:800;font-size:11px;letter-spacing:1px">[ 1P MODE ]</span>
+    <div class="tsep"></div>
+    <span class="fp-hint">WASD Move</span>
+    <span class="fp-hint">◄► Look</span>
+    <span class="fp-hint">E / Click Talk</span>
+    <span class="fp-hint">Space Yumm</span>
+    <span class="fp-hint">ESC Exit</span>
+    <div style="flex:1"></div>
+    <span style="font-size:8px;color:#9090b0">Claude API Key:</span>
+    <input id="fp-api-key" type="password" placeholder="sk-ant-api03-..." oninput="fpSetApiKey(this.value)">
+    <button onclick="exitFP()" style="background:#14142a;border:1px solid #ef444455;border-radius:3px;color:#ef4444;padding:3px 10px;font-size:9px;cursor:pointer;font-family:'Courier New',monospace">✕ Exit</button>
+  </div>
+  <div id="fp-crosshair">+</div>
+  <div id="fp-interact">[E] Talk</div>
+  <div id="fp-speech"></div>
+  <div id="fp-yumm">😋</div>
+</div>
+
+<div id="tooltip"></div>
+<div id="walkout-toast"></div>
+
+<div id="modal-overlay">
+  <div id="modal-box">
+    <h2 id="m-title"></h2>
+    <div class="m-sub" id="m-sub"></div>
+    <div class="m-body" id="m-body"></div>
+    <div class="m-watch"><strong>Watch For</strong><span id="m-watch"></span></div>
+    <div class="mbtn-row">
+      <button class="mbtn" onclick="closeModal()">Cancel</button>
+      <button class="mbtn primary" id="m-run-btn">Run This →</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <h1>🍽 REST.SIM</h1>
+  <div class="tk"><div class="tkl">Revenue</div><div class="tkv" id="t-rev" style="color:#10b981">$0</div></div>
+  <div class="tsep"></div>
+  <div class="tk"><div class="tkl">Labor</div><div class="tkv" id="t-labor" style="color:#ef4444">$0</div></div>
+  <div class="tsep"></div>
+  <div class="tk"><div class="tkl">Profit</div><div class="tkv" id="t-profit">$0</div></div>
+  <div class="tsep"></div>
+  <div class="tk"><div class="tkl">Served</div><div class="tkv" id="t-served" style="color:#3b82f6">0</div></div>
+  <div class="tsep"></div>
+  <div class="tk"><div class="tkl">Lost</div><div class="tkv" id="t-lost" style="color:#ef4444">0</div></div>
+  <div class="tsep"></div>
+  <div class="tk"><div class="tkl">Time</div><div class="tkv" id="t-time" style="color:#4b5563">0:00</div></div>
+  <div style="flex:1"></div>
+  <button class="tbtn on" id="btn-play" onclick="togglePlay()" title="Pause / Resume">⏸ Play</button>
+  <button class="tbtn" id="btn-door" onclick="toggleDoor()" title="Close doors — stop new arrivals">🚪 Doors</button>
+  <button class="tbtn" id="btn-res" onclick="toggleReservations()" title="Reservations mode — ~80% capacity">📅 Res</button>
+  <button class="tbtn danger" onclick="resetSim()" title="Reset simulation">↺ Reset</button>
+  <div class="tsep"></div>
+  <button class="tbtn" id="btn-3d" onclick="toggle3D()" title="Toggle isometric 3D view">◈ 3D</button>
+  <button class="tbtn" id="btn-fp" onclick="toggleFP()" title="First person walk-around (Three.js)">👤 1P</button>
+  <div class="tsep"></div>
+  <div class="spdg">
+    <button class="tbtn on" id="spd-1" onclick="setSpeed(1)">1×</button>
+    <button class="tbtn" id="spd-2" onclick="setSpeed(2)">2×</button>
+    <button class="tbtn" id="spd-4" onclick="setSpeed(4)">4×</button>
+    <button class="tbtn" id="spd-8" onclick="setSpeed(8)">8×</button>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="shdr">Staff &amp; Tables</div>
+  <div class="srow">
+    <span class="sico">🪑</span><span class="sname">Tables</span>
+    <button class="adj" onclick="adj('tables',-1)">−</button>
+    <span class="sval" id="sv-tables">8</span>
+    <button class="adj" onclick="adj('tables',1)">+</button>
+  </div>
+  <div class="srow">
+    <span class="sico">💁</span><span class="sname">Receptionists</span>
+    <button class="adj" onclick="adj('receptionists',-1)">−</button>
+    <span class="sval" id="sv-receptionists">2</span>
+    <button class="adj" onclick="adj('receptionists',1)">+</button>
+  </div>
+  <div class="uwrap"><div class="ufill" id="uf-rec" style="width:0;background:#10b981"></div></div>
+  <div class="srow">
+    <span class="sico">🧑‍💼</span><span class="sname">Servers</span>
+    <button class="adj" onclick="adj('servers',-1)">−</button>
+    <span class="sval" id="sv-servers">3</span>
+    <button class="adj" onclick="adj('servers',1)">+</button>
+  </div>
+  <div class="uwrap"><div class="ufill" id="uf-srv" style="width:0;background:#10b981"></div></div>
+  <div class="srow">
+    <span class="sico">👨‍🍳</span><span class="sname">Chefs</span>
+    <button class="adj" onclick="adj('chefs',-1)">−</button>
+    <span class="sval" id="sv-chefs">2</span>
+    <button class="adj" onclick="adj('chefs',1)">+</button>
+  </div>
+  <div class="uwrap"><div class="ufill" id="uf-chf" style="width:0;background:#10b981"></div></div>
+  <div class="srow">
+    <span class="sico">🧹</span><span class="sname">Cleaners</span>
+    <button class="adj" onclick="adj('cleaners',-1)">−</button>
+    <span class="sval" id="sv-cleaners">2</span>
+    <button class="adj" onclick="adj('cleaners',1)">+</button>
+  </div>
+  <div class="uwrap"><div class="ufill" id="uf-cln" style="width:0;background:#10b981"></div></div>
+  <div class="clbl" id="lrate">Labor: $0/hr</div>
+
+  <div class="shdr">Live Stats</div>
+  <div class="krow">
+    <div class="kh"><span class="kl">Satisfaction</span><span class="kv" id="kv-sat">—</span></div>
+    <div class="kbw"><div class="kbf" id="kb-sat" style="width:0"></div></div>
+  </div>
+  <div class="krow">
+    <div class="kh"><span class="kl">Food Quality</span><span class="kv" id="kv-qual">—</span></div>
+    <div class="kbw"><div class="kbf" id="kb-qual" style="width:0"></div></div>
+  </div>
+  <div class="kmgrid">
+    <div class="km"><div class="kml">Rev/Hr</div><div class="kmv" id="km-revhr" style="color:#10b981">—</div></div>
+    <div class="km"><div class="kml">Demand</div><div class="kmv" id="km-demand">—</div></div>
+  </div>
+
+  <div class="shdr">Staff Util</div>
+  <div class="krow">
+    <div class="kh"><span class="kl">💁 Rec</span><span class="kv" id="ku-rec">0%</span></div>
+    <div class="kbw"><div class="kbf" id="kb-rec" style="width:0"></div></div>
+  </div>
+  <div class="krow">
+    <div class="kh"><span class="kl">🧑‍💼 Srv</span><span class="kv" id="ku-srv">0%</span></div>
+    <div class="kbw"><div class="kbf" id="kb-srv" style="width:0"></div></div>
+  </div>
+  <div class="krow">
+    <div class="kh"><span class="kl">👨‍🍳 Chf</span><span class="kv" id="ku-chf">0%</span></div>
+    <div class="kbw"><div class="kbf" id="kb-chf" style="width:0"></div></div>
+  </div>
+  <div class="krow">
+    <div class="kh"><span class="kl">🧹 Cln</span><span class="kv" id="ku-cln">0%</span></div>
+    <div class="kbw"><div class="kbf" id="kb-cln" style="width:0"></div></div>
+  </div>
+
+  <div id="bnbox" class="bnbox">
+    <h4>⚠ Bottleneck</h4>
+    <p id="bntext"></p>
+  </div>
+
+  <div class="shdr">Insights</div>
+  <div id="inslist"><div class="ins tip">Starting simulation...</div></div>
+
+  <div class="shdr">Scenarios</div>
+  <button class="pbtn" onclick="applyPreset('balanced')"><strong>✅ Balanced</strong><span>8 tables · proper staffing</span></button>
+  <button class="pbtn" onclick="applyPreset('too_many_tables')"><strong>⚠️ Too Many Tables</strong><span>16 tables · same staff</span></button>
+  <button class="pbtn" onclick="applyPreset('chef_shortage')"><strong>🔥 Chef Shortage</strong><span>10 tables · 1 chef</span></button>
+  <button class="pbtn" onclick="applyPreset('server_shortage')"><strong>📋 Server Shortage</strong><span>10 tables · 1 server</span></button>
+  <button class="pbtn" onclick="applyPreset('cleaner_shortage')"><strong>🧹 No Cleaners</strong><span>10 tables · 0 cleaners</span></button>
+  <button class="pbtn" onclick="applyPreset('overstaffed')"><strong>💸 Overstaffed</strong><span>4 tables · bloated payroll</span></button>
+
+  <div class="shdr">Key — Staff</div>
+  <div class="key-grid">
+    <div class="key-item"><div class="key-char" style="--hat:#ffffff;--body:#c2410c"></div>Chef</div>
+    <div class="key-item"><div class="key-char" style="--hat:#78350f;--body:#92400e"></div>Server</div>
+    <div class="key-item"><div class="key-char" style="--hat:#1d4ed8;--body:#1e40af"></div>Cleaner</div>
+    <div class="key-item"><div class="key-char" style="--hat:#15803d;--body:#166534"></div>Recept.</div>
+    <div class="key-item"><div class="key-char" style="--hat:#2dd4bf;--body:#0f766e"></div>Customer</div>
+  </div>
+
+  <div class="shdr">Key — States</div>
+  <div class="key-grid">
+    <div class="key-item"><div class="key-swatch" style="background:#2d3748"></div>Empty</div>
+    <div class="key-item"><div class="key-swatch" style="background:#b45309"></div>Dirty</div>
+    <div class="key-item"><div class="key-swatch" style="background:#10b981"></div>Seating</div>
+    <div class="key-item"><div class="key-swatch" style="background:#3b82f6"></div>Cleaning</div>
+    <div class="key-item"><div class="key-swatch" style="background:#d97706"></div>Wait Srv</div>
+    <div class="key-item"><div class="key-swatch" style="background:#f59e0b"></div>Ordering</div>
+    <div class="key-item"><div class="key-swatch" style="background:#f97316"></div>Wait Chef</div>
+    <div class="key-item"><div class="key-swatch" style="background:#ea580c"></div>Cooking</div>
+    <div class="key-item"><div class="key-swatch" style="background:#a78bfa"></div>Food Rdy</div>
+    <div class="key-item"><div class="key-swatch" style="background:#8b5cf6"></div>Serving</div>
+    <div class="key-item"><div class="key-swatch" style="background:#34d399"></div>Eating</div>
+    <div class="key-item"><div class="key-swatch" style="background:#60a5fa"></div>Leaving</div>
+  </div>
+
+  <!-- Hidden compat elements referenced by shared JS -->
+  <div style="display:none">
+    <div id="tgrid"></div><div id="floor-sub"></div>
+    <div id="km-wait"></div><div id="km-ticket"></div><div id="km-util"></div><div id="km-clean"></div>
+    <div id="km-costhr"></div><div id="km-rpt"></div><div id="km-arrq"></div>
+    <canvas id="rchart"></canvas>
+    <div id="chart-title"></div><div id="chlegend"></div><div id="snap-btn"></div>
+  </div>
+</div>
+
+<!-- CANVAS -->
+<div id="game-area">
+  <canvas id="gameCanvas"></canvas>
+</div>
+
+<!-- QUEUE BAR -->
+<div id="qbar">
+  <div class="qs">
+    <div class="qc" id="q0" style="color:#4b5563">0</div>
+    <div class="ql">Waiting</div>
+    <div id="q0-patience" style="width:34px;height:2px;background:#080812;border-radius:1px;overflow:hidden;margin-top:2px">
+      <div id="q0-pbar" style="height:100%;width:0;border-radius:1px;transition:width .4s,background .4s"></div>
+    </div>
+  </div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q1" style="color:#10b981">0</div><div class="ql">Seating</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q2" style="color:#d97706">0</div><div class="ql">Wait Order</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q3" style="color:#f59e0b">0</div><div class="ql">Ordering</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q4" style="color:#f97316">0</div><div class="ql">Wait Chef</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q5" style="color:#ea580c">0</div><div class="ql">Cooking</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q6" style="color:#a78bfa">0</div><div class="ql">Delivering</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q7" style="color:#34d399">0</div><div class="ql">Eating</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q8" style="color:#ef4444">0</div><div class="ql">Dirty</div></div>
+  <div class="qa">→</div>
+  <div class="qs"><div class="qc" id="q9" style="color:#60a5fa">0</div><div class="ql">Cleaning</div></div>
+  <div id="door-banner">🚪 CLOSED — no new arrivals</div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const C = {
+  TICK_MS: 100, SPT: 8,
+  SEAT_DUR: 40, ORDER_DUR: 65,
+  COOK_MIN: 200, COOK_MAX: 380,
+  DELIVER_DUR: 20,
+  EAT_MIN: 380, EAT_MAX: 680,
+  LEAVE_DUR: 22, CLEAN_MIN: 70, CLEAN_MAX: 140,
+  SEATS_PER_REC: 1, ACTS_PER_SRV: 2, MEALS_PER_CHEF: 2, CLEANS_PER_CLN: 1,
+  ARR_MIN: 40, ARR_MAX: 80,
+  PARTY_MIN: 1, PARTY_MAX: 6,
+  PATIENCE: 280,
+  REV_PP: 14,
+  COST_REC: 52/3600, COST_SRV: 72/3600, COST_CHF: 95/3600, COST_CLN: 42/3600,
+  WAIT_SAT_PEN: 0.05, CHEF_OL_THR: 0.6, CHEF_OL_QUAL: 0.6, QUAL_SAT_PEN: 0.55,
+  CHECK_INT_MIN: 180, CHECK_INT_MAX: 300, CHECK_DUR: 22, CHECK_SAT_PEN: 0.06,
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let simTime = 0, simRunning = false, simSpeed = 1;
+let intervalId = null, nextArrival = 0;
+let cfg = { tables:8, receptionists:2, servers:3, chefs:2, cleaners:2 };
+let tables = [], arrQ = [];
+let kpi = {
+  rev:0, labor:0, served:0, lost:0, sat:80, qual:90,
+  wSeatSum:0, wSeatN:0, ticketSum:0, ticketN:0, cleanSum:0, cleanN:0, hist:[],
+};
+let demandMod = 1.0, satEMA = 80;
+let doorsOpen = true, reservationsOnly = false;
+let ut = { rec:0, srv:0, chf:0, cln:0 };
+let uiTick = 0, pendingPreset = null;
+
+// ============================================================
+// TABLE FACTORY
+// ============================================================
+function mkTable(id) {
+  return {
+    id, state:'empty', timer:0, dur:1, party:null, sat:100,
+    seatedAt:0, orderedAt:0, cleanStart:0,
+    checkInDue:0, checkInPending:false, checkInActive:false, checkInTimer:0,
+  };
+}
+function initTables() { tables = Array.from({length:cfg.tables}, (_,i) => mkTable(i)); }
+
+// ============================================================
+// TICK
+// ============================================================
+function tick() {
+  if (!simRunning) return;
+  const dt = C.SPT * simSpeed;
+  simTime += dt;
+  kpi.labor += dt * (cfg.receptionists*C.COST_REC + cfg.servers*C.COST_SRV + cfg.chefs*C.COST_CHF + cfg.cleaners*C.COST_CLN);
+  arrivals(dt); advanceTimers(dt); assign(); walkouts(dt); computeUtil();
+  const prevMin = Math.floor((simTime - dt)/60), currMin = Math.floor(simTime/60);
+  if (currMin > prevMin) {
+    const hrs = simTime/3600;
+    const rpt = hrs > 0 && cfg.tables > 0 ? (kpi.rev/hrs)/cfg.tables : 0;
+    const profitRate = hrs > 0 ? (kpi.rev - kpi.labor)/hrs : 0;
+    kpi.hist.push({t:simTime, rev:kpi.rev, labor:kpi.labor, rpt, profitRate});
+    if (kpi.hist.length > 120) kpi.hist.shift();
+  }
+  uiTick++;
+  if (uiTick % 3 === 0) refreshUI();
+}
+
+// ============================================================
+// ARRIVALS & WALKOUTS
+// ============================================================
+function arrivals(dt) {
+  if (kpi.qual < 70) {
+    const gDeficit = (70 - kpi.qual)/70;
+    kpi.sat = Math.max(5, kpi.sat - 0.35 * Math.pow(gDeficit,1.4) * dt);
+  } else if (kpi.qual > 85) {
+    kpi.sat = Math.min(100, kpi.sat + 0.012*dt);
+  }
+  // Faster reputation EMA — bad satisfaction visibly kills arrivals within a few minutes
+  satEMA = satEMA*0.990 + kpi.sat*0.010;
+  if (satEMA > 75)       demandMod = Math.min(1.2,  demandMod + 0.00024*dt);
+  else if (satEMA < 60)  demandMod = Math.max(0.2,  demandMod - 0.00054*dt);
+  else if (satEMA < 45)  demandMod = Math.max(0.1,  demandMod - 0.00090*dt);
+  if (satEMA > 88)       demandMod = Math.min(1.25, demandMod + 0.00012*dt);
+  if (doorsOpen && simTime >= nextArrival) {
+    if (reservationsOnly) {
+      const occupied = tables.filter(t => t.party).length;
+      const inPipeline = occupied + arrQ.length;
+      if (inPipeline >= Math.floor(tables.length*0.8)) {
+        nextArrival = simTime + rnd(C.ARR_MIN,C.ARR_MAX)/demandMod; return;
+      }
+    }
+    const repFactor = Math.max(0.2, satEMA/80);
+    arrQ.push({size:rnd(C.PARTY_MIN,C.PARTY_MAX), at:simTime, patience:(C.PATIENCE+rnd(0,200))*repFactor});
+    nextArrival = simTime + rnd(C.ARR_MIN,C.ARR_MAX)/demandMod;
+  }
+}
+
+let toastTimer = null;
+function walkouts(dt) {
+  let walked = 0;
+  for (let i = arrQ.length-1; i >= 0; i--) {
+    if (simTime - arrQ[i].at > arrQ[i].patience) { walked += arrQ[i].size; kpi.lost += arrQ[i].size; arrQ.splice(i,1); }
+  }
+  if (walked > 0) showWalkoutToast(walked);
+}
+function showWalkoutToast(n) {
+  const el = $('walkout-toast');
+  el.textContent = `🚶 ${n} guest${n>1?'s':''} walked out`;
+  el.className = 'show';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'hide'; setTimeout(() => { el.className = ''; },400); }, 2200);
+}
+
+// ============================================================
+// ADVANCE TIMERS
+// ============================================================
+function advanceTimers(dt) {
+  for (const t of tables) {
+    t.timer += dt;
+    if (t.state==='waiting_order'||t.state==='waiting_food'||t.state==='waiting_delivery') {
+      if (t.party) t.sat = Math.max(10, t.sat - C.WAIT_SAT_PEN*dt);
+      continue;
+    }
+    if (t.state==='empty'||t.state==='dirty') continue;
+    if (t.state==='eating' && t.party) {
+      if (kpi.qual < 70) {
+        const deficit = (70-kpi.qual)/70;
+        t.sat = Math.max(10, t.sat - C.QUAL_SAT_PEN*Math.pow(deficit,1.5)*dt);
+      }
+      if (!t.checkInPending && !t.checkInActive && simTime >= t.checkInDue) { t.checkInPending = true; t.checkInTimer = 0; }
+      if (t.checkInPending && !t.checkInActive) t.sat = Math.max(10, t.sat - C.CHECK_SAT_PEN*dt);
+      if (t.checkInActive) {
+        t.checkInTimer += dt;
+        if (t.checkInTimer >= C.CHECK_DUR) {
+          t.checkInActive = false; t.checkInPending = false; t.checkInTimer = 0;
+          t.checkInDue = simTime + rnd(C.CHECK_INT_MIN, C.CHECK_INT_MAX);
+        }
+      }
+    }
+    if (t.timer >= t.dur) complete(t);
+  }
+}
+
+function complete(t) {
+  switch (t.state) {
+    case 'seating':   t.state='waiting_order'; t.timer=0; t.seatedAt=simTime; break;
+    case 'ordering':  t.state='waiting_food';  t.timer=0; t.orderedAt=simTime; break;
+    case 'cooking':   t.state='waiting_delivery'; t.timer=0; break;
+    case 'delivering':
+      t.state='eating'; t.timer=0; t.dur=rnd(C.EAT_MIN,C.EAT_MAX);
+      t.checkInDue=simTime+rnd(C.CHECK_INT_MIN,C.CHECK_INT_MAX);
+      t.checkInPending=false; t.checkInActive=false; t.checkInTimer=0; break;
+    case 'eating':  t.state='leaving'; t.timer=0; t.dur=C.LEAVE_DUR; break;
+    case 'leaving': finishMeal(t); break;
+    case 'cleaning':
+      kpi.cleanSum += simTime - t.cleanStart; kpi.cleanN++;
+      t.state='empty'; t.timer=0; t.party=null;
+      t.checkInPending=false; t.checkInActive=false; t.checkInTimer=0; break;
+  }
+}
+
+function finishMeal(t) {
+  if (t.party) {
+    kpi.rev += t.party.size * C.REV_PP * (t.sat/100) * (kpi.qual/100);
+    kpi.served += t.party.size;
+    kpi.ticketSum += simTime - t.seatedAt; kpi.ticketN++;
+    const weight = t.sat < 50 ? 0.12 : 0.05;
+    kpi.sat = kpi.sat*(1-weight) + t.sat*weight;
+  }
+  t.state='dirty'; t.timer=0;
+}
+
+// ============================================================
+// STAFF ASSIGNMENT
+// ============================================================
+function assign() {
+  const seatingN=count('seating'), orderingN=count('ordering'), deliveringN=count('delivering'),
+        cookingN=count('cooking'), cleaningN=count('cleaning');
+  const seatCap=cfg.receptionists*C.SEATS_PER_REC, srvCap=cfg.servers*C.ACTS_PER_SRV,
+        chefCap=cfg.chefs*C.MEALS_PER_CHEF,         clnCap=cfg.cleaners*C.CLEANS_PER_CLN;
+  const checkingInN = tables.filter(t=>t.checkInActive).length;
+  let srvBusy = orderingN + deliveringN + checkingInN;
+
+  if (seatCap > 0 && arrQ.length > 0) {
+    let slots = seatCap;
+    for (const t of tables) {
+      if (slots <= 0 || arrQ.length === 0) break;
+      if (t.state !== 'empty') continue;
+      const p = arrQ.shift(); const waited = simTime - p.at;
+      t.state='seating'; t.timer=0; t.dur=C.SEAT_DUR; t.party=p; t.sat=100;
+      kpi.wSeatSum += waited; kpi.wSeatN++; slots--;
+    }
+  }
+  if (srvBusy < srvCap) {
+    let slots = srvCap - srvBusy;
+    for (const t of tables) {
+      if (slots<=0) break;
+      if (t.state!=='waiting_order') continue;
+      t.state='ordering'; t.timer=0; t.dur=C.ORDER_DUR; srvBusy++; slots--;
+    }
+  }
+  const waitingFoodN = count('waiting_food');
+  const kitchenPressure = (cookingN+waitingFoodN)/Math.max(1,chefCap);
+  if (kitchenPressure >= C.CHEF_OL_THR) {
+    kpi.qual = Math.max(20, kpi.qual - C.CHEF_OL_QUAL*(kitchenPressure-C.CHEF_OL_THR));
+  } else { kpi.qual = Math.min(100, kpi.qual+0.08); }
+  if (cookingN < chefCap) {
+    let slots = chefCap - cookingN;
+    for (const t of tables) {
+      if (slots<=0) break;
+      if (t.state!=='waiting_food') continue;
+      t.state='cooking'; t.timer=0;
+      t.dur=rnd(C.COOK_MIN,C.COOK_MAX)*Math.max(1,1+(kitchenPressure-0.6)*1.8);
+      slots--;
+    }
+  }
+  if (srvBusy < srvCap) {
+    let slots = srvCap - srvBusy;
+    for (const t of tables) {
+      if (slots<=0) break;
+      if (t.state!=='waiting_delivery') continue;
+      t.state='delivering'; t.timer=0; t.dur=C.DELIVER_DUR; srvBusy++; slots--;
+    }
+  }
+  if (srvBusy < srvCap) {
+    let slots = srvCap - srvBusy;
+    for (const t of tables) {
+      if (slots<=0) break;
+      if (t.state!=='eating'||!t.checkInPending||t.checkInActive) continue;
+      t.checkInActive=true; t.checkInTimer=0; srvBusy++; slots--;
+    }
+  }
+  if (cleaningN < clnCap) {
+    let slots = clnCap - cleaningN;
+    for (const t of tables) {
+      if (slots<=0) break;
+      if (t.state!=='dirty') continue;
+      t.state='cleaning'; t.timer=0; t.dur=rnd(C.CLEAN_MIN,C.CLEAN_MAX); t.cleanStart=simTime; slots--;
+    }
+  }
+}
+
+function count(state) { return tables.filter(t=>t.state===state).length; }
+
+// ============================================================
+// UTILIZATION
+// ============================================================
+function computeUtil() {
+  const a=0.08;
+  const seatCap=Math.max(1,cfg.receptionists*C.SEATS_PER_REC);
+  const srvCap=Math.max(1,cfg.servers*C.ACTS_PER_SRV);
+  const chefCap=Math.max(1,cfg.chefs*C.MEALS_PER_CHEF);
+  const clnCap=Math.max(1,cfg.cleaners*C.CLEANS_PER_CLN);
+  const emptyNow=count('empty');
+  const recActive=(arrQ.length>0&&emptyNow>0)?Math.min(arrQ.length,emptyNow)/seatCap:0;
+  ut.rec=ut.rec*(1-a)+Math.min(1,recActive)*a;
+  const activeCI=tables.filter(t=>t.checkInActive).length;
+  ut.srv=ut.srv*(1-a)+((count('ordering')+count('delivering')+activeCI)/srvCap)*a;
+  ut.chf=ut.chf*(1-a)+(count('cooking')/chefCap)*a;
+  ut.cln=ut.cln*(1-a)+(count('cleaning')/clnCap)*a;
+}
+
+// ============================================================
+// BOTTLENECK
+// ============================================================
+function bottleneck() {
+  if (simTime < 300) return null;
+  const emptyN=count('empty');
+  const queues = {
+    receptionists:(arrQ.length>0&&emptyN>0)?arrQ.length:0,
+    servers:count('waiting_order')+count('waiting_delivery')+tables.filter(t=>t.checkInPending&&!t.checkInActive).length,
+    chefs:count('waiting_food'), cleaners:count('dirty'),
+  };
+  const utils = {receptionists:ut.rec, servers:ut.srv, chefs:ut.chf, cleaners:ut.cln};
+  let best=null, bestScore=0;
+  for (const [role,q] of Object.entries(queues)) {
+    if (q>=2) { const score=q*(utils[role]+0.1); if (score>bestScore){bestScore=score;best=role;} }
+  }
+  return best;
+}
+function tablesFull() { return arrQ.length>=2 && count('empty')===0 && simTime>300; }
+function bnText(bn) {
+  const up=Math.round({receptionists:ut.rec,servers:ut.srv,chefs:ut.chf,cleaners:ut.cln}[bn]*100);
+  return ({
+    receptionists:`Rec ${up}% — ${arrQ.length} waiting, ${count('empty')} empty table(s). Seat faster.`,
+    servers:`Srv ${up}% — ${count('waiting_order')+count('waiting_delivery')} tables waiting. Sat ${Math.round(kpi.sat)}%.`,
+    chefs:`Chef ${up}% — ${count('waiting_food')} orders queued. Quality ${Math.round(kpi.qual)}%.`,
+    cleaners:`Cln ${up}% — ${count('dirty')} dirty tables blocking revenue.`,
+    tables_full:`All ${tables.length} tables occupied. ${arrQ.length} parties waiting.`,
+  })[bn]||'';
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function rnd(a,b) { return Math.floor(Math.random()*(b-a+1))+a; }
+const $ = id => document.getElementById(id);
+function fmt$(n)  { return '$'+Math.round(n).toLocaleString(); }
+function fmtST(s) { const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=Math.floor(s%60); return h?`${h}:${pad(m)}:${pad(ss)}`:`${m}:${pad(ss)}`; }
+function pad(n)   { return String(n).padStart(2,'0'); }
+function pct(n)   { return Math.round(n*100)+'%'; }
+function uCol(u)  { return u<0.72?'#10b981':u<0.9?'#f59e0b':'#ef4444'; }
+function satCol(s){ return s>68?'#10b981':s>42?'#f59e0b':'#ef4444'; }
+
+// ============================================================
+// STATE MAPS
+// ============================================================
+const STATE_LABEL = {
+  empty:'EMPTY', dirty:'DIRTY', cleaning:'CLEANING', seating:'SEATING',
+  waiting_order:'WAIT SRV', ordering:'ORDERING', waiting_food:'WAIT CHF',
+  cooking:'COOKING', waiting_delivery:'FOOD RDY', delivering:'SERVING',
+  eating:'EATING', leaving:'LEAVING',
+};
+const STATE_COLOR = {
+  empty:'#2d3748', dirty:'#b45309', cleaning:'#3b82f6', seating:'#10b981',
+  waiting_order:'#d97706', ordering:'#f59e0b', waiting_food:'#f97316',
+  cooking:'#ea580c', waiting_delivery:'#a78bfa', delivering:'#8b5cf6',
+  eating:'#34d399', leaving:'#60a5fa',
+};
+const STATE_BG = {
+  empty:'#0c0c1c', dirty:'#180a04', cleaning:'#04101c', seating:'#041a0a',
+  waiting_order:'#181200', ordering:'#1c1600', waiting_food:'#180c04',
+  cooking:'#180a00', waiting_delivery:'#0e0818', delivering:'#0a0818',
+  eating:'#041a0a', leaving:'#04081c',
+};
+
+// ============================================================
+// CANVAS RENDERING CONSTANTS
+// ============================================================
+const TABLE_W = 80, TABLE_H = 72;
+const KITCHEN_H = 74;
+const CANVAS_PAD = 14;
+const COLS_MAX = 4;
+
+let tablePositions = []; // [{x,y}] top-left corner of each table
+let frameCount = 0;
+let canvasW = 0, canvasH = 0;
+
+// ============================================================
+// ISO 3D CONSTANTS & STATE
+// ============================================================
+const ISO_TW = 120, ISO_TH = 60, ISO_BOX_H = 30, ISO_WALL_H = 68;
+let mode3D = false;
+let isoLayout = null;
+
+// ============================================================
+// LAYOUT
+// ============================================================
+function computeTablePositions(W, H) {
+  tablePositions = [];
+  if (!tables.length) return;
+  const cols = Math.min(tables.length, COLS_MAX);
+  const rows = Math.ceil(tables.length / cols);
+  const floorW = W - CANVAS_PAD*2;
+  const floorH = H - KITCHEN_H - CANVAS_PAD*2;
+  const cellW = floorW / cols;
+  const cellH = floorH / rows;
+  for (let i=0; i<tables.length; i++) {
+    const col = i%cols, row = Math.floor(i/cols);
+    const cx = CANVAS_PAD + cellW*col + cellW/2;
+    const cy = KITCHEN_H + CANVAS_PAD + cellH*row + cellH/2;
+    tablePositions.push({x: cx - TABLE_W/2, y: cy - TABLE_H/2});
+  }
+}
+
+// ============================================================
+// ISO 3D RENDERING
+// ============================================================
+function toggle3D() {
+  mode3D = !mode3D;
+  document.getElementById('btn-3d').className = 'tbtn' + (mode3D ? ' on' : '');
+  isoLayout = null;
+  tablePositions = [];
+}
+
+function darkenHex(hex, f) {
+  let h = hex.replace('#','');
+  if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  const r = Math.round(parseInt(h.slice(0,2),16)*f);
+  const g = Math.round(parseInt(h.slice(2,4),16)*f);
+  const b = Math.round(parseInt(h.slice(4,6),16)*f);
+  return '#'+[r,g,b].map(v=>Math.min(255,Math.max(0,v)).toString(16).padStart(2,'0')).join('');
+}
+
+function isoFace(ctx, pts, color) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function isoBox(ctx, cx, cy, tw, th, bh, topCol, leftCol, rightCol, edgeCol) {
+  const hw = tw/2, hh = th/2;
+  const N  = [cx,    cy-hh-bh];
+  const E  = [cx+hw, cy   -bh];
+  const S  = [cx,    cy+hh-bh];
+  const W  = [cx-hw, cy   -bh];
+  const Sg = [cx,    cy+hh   ];
+  const Wg = [cx-hw, cy      ];
+  const Eg = [cx+hw, cy      ];
+  // Left (SW) face: W → S → Sg → Wg
+  isoFace(ctx, [W, S, Sg, Wg], leftCol);
+  // Right (SE) face: S → E → Eg → Sg
+  isoFace(ctx, [S, E, Eg, Sg], rightCol);
+  // Top face: N → E → S → W
+  isoFace(ctx, [N, E, S, W], topCol);
+  if (edgeCol) {
+    ctx.strokeStyle = edgeCol; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(N[0],N[1]); ctx.lineTo(E[0],E[1]); ctx.lineTo(S[0],S[1]); ctx.lineTo(W[0],W[1]); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(S[0],S[1]); ctx.lineTo(Sg[0],Sg[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W[0],W[1]); ctx.lineTo(Wg[0],Wg[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(E[0],E[1]); ctx.lineTo(Eg[0],Eg[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(Wg[0],Wg[1]); ctx.lineTo(Sg[0],Sg[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(Sg[0],Sg[1]); ctx.lineTo(Eg[0],Eg[1]); ctx.stroke();
+  }
+}
+
+function computeIsoLayout(W, H) {
+  isoLayout = null;
+  if (!tables.length) return;
+  const cols = Math.min(tables.length, COLS_MAX);
+  const rows = Math.ceil(tables.length / cols);
+  const gridW_u = (cols + rows) * ISO_TW / 2;
+  const gridH_u = (cols + rows) * ISO_TH / 2 + ISO_BOX_H + ISO_WALL_H + 60;
+  const scale = Math.min((W * 0.86) / gridW_u, (H * 0.87) / gridH_u, 1.5);
+  const tw = ISO_TW * scale, th = ISO_TH * scale;
+  const boxH = ISO_BOX_H * scale, wallH = ISO_WALL_H * scale;
+  // Center grid horizontally
+  const originX = W/2 - (cols - rows) * tw/4;
+  // Place origin so kitchen wall fits above with padding
+  const originY = wallH + 30 + th/2;
+  const positions = [];
+  for (let i=0;i<tables.length;i++) {
+    const col = i%cols, row = Math.floor(i/cols);
+    positions.push({sx: originX+(col-row)*tw/2, sy: originY+(col+row)*th/2, col, row});
+  }
+  isoLayout = {positions, scale, tw, th, boxH, wallH, originX, originY, cols, rows};
+}
+
+function drawIsoFloor3D(ctx) {
+  const {tw, th, cols, rows, originX, originY} = isoLayout;
+  const hw=tw/2, hh=th/2;
+  for (let r=0;r<rows;r++) {
+    for (let c=0;c<cols;c++) {
+      if (r*cols+c >= tables.length) continue;
+      const sx=originX+(c-r)*hw, sy=originY+(c+r)*hh;
+      ctx.beginPath();
+      ctx.moveTo(sx,sy-hh); ctx.lineTo(sx+hw,sy); ctx.lineTo(sx,sy+hh); ctx.lineTo(sx-hw,sy);
+      ctx.closePath();
+      ctx.fillStyle = (c+r)%2===0 ? '#0d0d1e' : '#0f0f22';
+      ctx.fill();
+      ctx.strokeStyle='#13132a'; ctx.lineWidth=0.5; ctx.stroke();
+    }
+  }
+}
+
+function drawIsoKitchen3D(ctx) {
+  const {tw, th, cols, rows, originX, originY, boxH, wallH, scale} = isoLayout;
+  const hw=tw/2, hh=th/2;
+  // Wall tiles at row = -1 (behind grid), drawn right-to-left for correct painter order
+  for (let c=cols-1;c>=0;c--) {
+    const sx=originX+(c+1)*hw, sy=originY+(c-1)*hh;
+    isoBox(ctx, sx, sy, tw, th, wallH, '#111128', '#0a0a1c', '#0e0e22', '#1a1a3a');
+  }
+  // KITCHEN label
+  const lsx=originX+cols*hw, lsy=originY+(cols-2)*hh;
+  ctx.font=`bold ${Math.round(11*scale)}px Courier New`; ctx.textAlign='center';
+  ctx.fillStyle='#000'; ctx.fillText('[ KITCHEN ]', lsx+1, lsy-wallH-hh*0.6+1);
+  ctx.fillStyle='#5a5a9a'; ctx.fillText('[ KITCHEN ]', lsx, lsy-wallH-hh*0.6);
+  // Counter bar at kitchen base
+  for (let c=cols-1;c>=0;c--) {
+    const sx=originX+(c+1)*hw, sy=originY+(c-1)*hh;
+    isoBox(ctx, sx, sy, tw, th, th*0.18, '#1e1e38', '#161630', '#18183a', '#22223e');
+  }
+  // Chef sprites in kitchen
+  const chefCount=Math.min(cfg.chefs, cols);
+  for (let i=0;i<chefCount;i++) {
+    const c=i%cols;
+    const sx=originX+(c+1)*hw, sy=originY+(c-1)*hh;
+    drawIsoChar3D(ctx, sx+hw*0.15*(i%2===0?1:-1), sy-wallH*0.55, 'chef');
+  }
+  // Cook progress rings + steam for cooking tables
+  for (const t of tables) {
+    if (t.state!=='cooking') continue;
+    const p=isoLayout.positions[t.id]; if (!p) continue;
+    const prog=Math.min(1,t.timer/t.dur);
+    const r=7*scale;
+    const rx=p.sx, ry=p.sy-boxH-16*scale;
+    // Background ring
+    ctx.beginPath(); ctx.arc(rx,ry,r,0,Math.PI*2);
+    ctx.strokeStyle='#1a1a2a'; ctx.lineWidth=2.5*scale; ctx.stroke();
+    // Progress arc
+    ctx.beginPath(); ctx.arc(rx,ry,r,-Math.PI/2,-Math.PI/2+prog*Math.PI*2);
+    ctx.strokeStyle='#ea580c'; ctx.lineWidth=2.5*scale; ctx.stroke();
+    // Steam
+    for (let sp=0;sp<2;sp++) {
+      const sa=0.15+Math.sin(frameCount*0.2+t.id*2+sp*1.5)*0.12;
+      ctx.fillStyle=`rgba(160,160,230,${sa})`;
+      ctx.beginPath(); ctx.arc(rx+(sp-0.5)*5*scale, ry-8*scale-(frameCount%24)*0.25*scale, 3*scale, 0, Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+function drawIsoChar3D(ctx, sx, sy, type) {
+  const s=isoLayout.scale;
+  const bounce=Math.sin(frameCount*0.18+sx*0.01)*1.2*s;
+  const y=sy+bounce;
+  const colors={
+    customer:    {head:'#2dd4bf',body:'#0f766e'},
+    server:      {head:'#fbbf24',body:'#92400e'},
+    chef:        {head:'#fdba74',body:'#c2410c'},
+    cleaner:     {head:'#60a5fa',body:'#1e40af'},
+    receptionist:{head:'#4ade80',body:'#15803d'},
+  };
+  const c=colors[type]||colors.customer;
+  // Ground shadow
+  ctx.fillStyle='rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(sx,sy,5*s,2*s,0,0,Math.PI*2); ctx.fill();
+  // Body
+  ctx.fillStyle=c.body;
+  ctx.beginPath(); ctx.ellipse(sx,y-5*s,4.5*s,3.5*s,0,0,Math.PI*2); ctx.fill();
+  // Head
+  ctx.fillStyle=c.head;
+  ctx.beginPath(); ctx.arc(sx,y-13*s,4*s,0,Math.PI*2); ctx.fill();
+  // Hats
+  if (type==='chef') {
+    // Tall white toque
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(sx-5*s,y-22*s,10*s,5*s);
+    ctx.fillRect(sx-3*s,y-18*s,6*s,5*s);
+  } else if (type==='server') {
+    // Flat amber service cap with gold pin
+    ctx.fillStyle='#78350f'; ctx.fillRect(sx-4*s,y-19*s,8*s,3*s);
+    ctx.fillStyle='#92400e'; ctx.fillRect(sx-5*s,y-17*s,10*s,2*s);
+    ctx.fillStyle='#f59e0b'; ctx.fillRect(sx-1*s,y-18*s,2*s,2*s);
+  } else if (type==='cleaner') {
+    // Blue backward baseball cap
+    ctx.fillStyle='#1d4ed8'; ctx.fillRect(sx-4*s,y-19*s,8*s,3*s);
+    ctx.fillStyle='#2563eb'; ctx.fillRect(sx-4*s,y-19*s,8*s,1*s);
+    ctx.fillStyle='#1d4ed8'; ctx.fillRect(sx+3*s,y-17*s,4*s,1*s);
+  } else if (type==='receptionist') {
+    // Green peaked cap with gold band
+    ctx.fillStyle='#15803d'; ctx.fillRect(sx-3*s,y-21*s,6*s,3*s);
+    ctx.fillStyle='#166534'; ctx.fillRect(sx-5*s,y-18*s,10*s,2*s);
+    ctx.fillStyle='#f59e0b'; ctx.fillRect(sx-3*s,y-18*s,6*s,1*s);
+  }
+  // Eyes
+  ctx.fillStyle='#000000aa';
+  ctx.fillRect(sx-2*s,y-14.5*s,1.5*s,1.5*s);
+  ctx.fillRect(sx+0.5*s,y-14.5*s,1.5*s,1.5*s);
+}
+
+function drawIsoTable3D(ctx, t, sx, sy, isBN) {
+  const {tw, th, boxH, scale:s} = isoLayout;
+  const hw=tw/2, hh=th/2;
+  const topCol  = STATE_BG[t.state]    || '#0c0c1c';
+  const edgeCol = STATE_COLOR[t.state] || '#2a2a48';
+  const leftCol  = darkenHex(topCol, 0.55);
+  const rightCol = darkenHex(topCol, 0.42);
+  let borderCol = edgeCol;
+  if (isBN) {
+    const pulse=0.35+Math.sin(frameCount*0.18)*0.65;
+    borderCol=`rgba(239,68,68,${pulse})`;
+  }
+  isoBox(ctx, sx, sy, tw, th, boxH, topCol, leftCol, rightCol, borderCol);
+  // Table ID — top face, near north
+  ctx.font=`bold ${Math.round(9*s)}px Courier New`; ctx.textAlign='center';
+  ctx.fillStyle='#000'; ctx.fillText('T'+(t.id+1), sx+1, sy-boxH-hh*0.55+1);
+  ctx.fillStyle='#c0c0e8'; ctx.fillText('T'+(t.id+1), sx, sy-boxH-hh*0.55);
+  // State label — right face center
+  const label=STATE_LABEL[t.state]||t.state;
+  const rfMidX=sx+hw/2, rfMidY=sy+hh/2-boxH/2;
+  ctx.font=`bold ${Math.round(8*s)}px Courier New`; ctx.textAlign='center';
+  ctx.fillStyle='#000'; ctx.fillText(label, rfMidX+1, rfMidY+4*s+1);
+  ctx.fillStyle=edgeCol; ctx.fillText(label, rfMidX, rfMidY+4*s);
+  // Progress bar — right face bottom
+  if (t.dur>1&&t.timer>0) {
+    const prog=Math.min(1,t.timer/t.dur);
+    const pbW=tw*0.42, pbX=rfMidX-pbW/2, pbY=rfMidY+9*s;
+    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(pbX,pbY,pbW,3*s);
+    ctx.fillStyle=edgeCol; ctx.fillRect(pbX,pbY,pbW*prog,3*s);
+  }
+  if (t.party) {
+    // Satisfaction bar — top face, near south
+    const sp=t.sat/100;
+    const sbW=tw*0.52, sbX=sx-sbW/2, sbY=sy-boxH+hh*0.5;
+    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(sbX,sbY,sbW,3*s);
+    ctx.fillStyle=satCol(t.sat); ctx.fillRect(sbX,sbY,sbW*sp,3*s);
+    // Party dots — top face center
+    const size=Math.min(t.party.size,4);
+    const dotR=3*s, dotSp=dotR*2+2*s;
+    const dotStart=sx-(size-1)*dotSp/2;
+    const dotY=sy-boxH;
+    for (let i=0;i<size;i++) {
+      ctx.beginPath(); ctx.arc(dotStart+i*dotSp,dotY,dotR,0,Math.PI*2);
+      ctx.fillStyle=satCol(t.sat); ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=0.8; ctx.stroke();
+    }
+  }
+  // Check-in badge
+  if (t.checkInPending&&!t.checkInActive) {
+    ctx.font=`bold ${Math.round(10*s)}px Courier New`; ctx.textAlign='center';
+    ctx.fillStyle='#fb923c'; ctx.fillText('!', sx+hw*0.55, sy-boxH-hh*0.22);
+  } else if (t.checkInActive) {
+    ctx.font=`bold ${Math.round(9*s)}px Courier New`; ctx.textAlign='center';
+    ctx.fillStyle='#7dd3fc'; ctx.fillText('✓', sx+hw*0.55, sy-boxH-hh*0.22);
+  }
+}
+
+function drawIsoTableChars3D(ctx, t, sx, sy) {
+  if (t.state==='empty'||t.state==='dirty') return;
+  const {tw, th, boxH, scale:s, cols, originX, originY, wallH} = isoLayout;
+  const hw=tw/2, hh=th/2;
+  if (t.state==='cleaning') {
+    const wob=Math.sin(frameCount*0.3)*3*s;
+    drawIsoChar3D(ctx, sx+wob, sy-boxH, 'cleaner'); return;
+  }
+  if (t.state==='ordering') {
+    drawIsoChar3D(ctx, sx-hw*0.28, sy-boxH, 'customer');
+    drawIsoChar3D(ctx, sx+hw*0.28, sy-boxH, 'server'); return;
+  }
+  if (t.state==='seating') {
+    const prog=t.dur>0?Math.min(1,t.timer/t.dur):1;
+    const {rows}=isoLayout;
+    const eSX=originX+(cols-1-rows)*hw/2+hw*1.5;
+    const eSY=originY+(cols+rows)*hh*0.5+hh*2;
+    const cSX=eSX+(sx-eSX)*prog, cSY=eSY+(sy-boxH-eSY)*prog;
+    drawIsoChar3D(ctx, cSX, cSY, 'customer');
+    if (prog<0.82) drawIsoChar3D(ctx, cSX-tw*0.14, cSY-th*0.1, 'receptionist');
+    return;
+  }
+  if (t.state==='delivering') {
+    const prog=t.dur>0?Math.min(1,t.timer/t.dur):1;
+    const kSY=originY-wallH*0.4;
+    const cSY=kSY+(sy-boxH-kSY)*prog;
+    drawIsoChar3D(ctx, sx, cSY, 'server');
+    if (t.party) drawIsoChar3D(ctx, sx-hw*0.22, sy-boxH, 'customer');
+    return;
+  }
+  if (t.state==='eating') {
+    const size=Math.min(t.party?t.party.size:1,3);
+    const sp=tw*0.24;
+    const startX=sx-(size-1)*sp/2;
+    for (let i=0;i<size;i++) drawIsoChar3D(ctx, startX+i*sp, sy-boxH, 'customer');
+    return;
+  }
+  if (t.state==='leaving') {
+    const prog=Math.min(1,t.timer/t.dur);
+    ctx.globalAlpha=1-prog*0.8;
+    drawIsoChar3D(ctx, sx+tw*0.3*prog, sy-boxH, 'customer');
+    ctx.globalAlpha=1; return;
+  }
+  if (t.party&&(t.state==='waiting_order'||t.state==='waiting_food'||t.state==='waiting_delivery')) {
+    const bounce=Math.sin(frameCount*0.1+t.id)*1.8*s;
+    drawIsoChar3D(ctx, sx, sy-boxH+bounce, 'customer'); return;
+  }
+}
+
+function drawIsoQueue3D(ctx) {
+  if (!arrQ.length) return;
+  const {tw, th, cols, rows, originX, originY, boxH, scale:s} = isoLayout;
+  const hw=tw/2, hh=th/2;
+  const lastCol=cols-1, lastRow=rows-1;
+  const qSX=originX+(lastCol-lastRow)*hw+hw*1.1;
+  const qSY=originY+(lastCol+lastRow)*hh+hh*1.1;
+  const maxVis=Math.min(arrQ.length,8);
+  for (let i=0;i<maxVis;i++) {
+    const p=arrQ[i];
+    const wf=Math.min(1,(simTime-p.at)/p.patience);
+    const pc=wf<0.5?'#2dd4bf':wf<0.8?'#fbbf24':'#ef4444';
+    const qsx=qSX+i*tw*0.19, qsy=qSY+i*th*0.19;
+    ctx.fillStyle='rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(qsx,qsy,5*s,2*s,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=darkenHex(pc,0.7);
+    ctx.beginPath(); ctx.ellipse(qsx,qsy-5*s,4*s,3*s,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=pc;
+    ctx.beginPath(); ctx.arc(qsx,qsy-13*s,4*s,0,Math.PI*2); ctx.fill();
+  }
+  if (arrQ.length>maxVis) {
+    ctx.font=`bold ${Math.round(9*s)}px Courier New`; ctx.textAlign='center';
+    ctx.fillStyle='#6060a0';
+    ctx.fillText('+'+(arrQ.length-maxVis), qSX+maxVis*tw*0.19, qSY+maxVis*th*0.19-4*s);
+  }
+}
+
+function renderGame3D(ctx, W, H) {
+  ctx.fillStyle='#09090f'; ctx.fillRect(0,0,W,H);
+  if (!isoLayout||isoLayout.positions.length!==tables.length) computeIsoLayout(W,H);
+  if (!isoLayout) return;
+  // Subtle bg gradient
+  const grad=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.7);
+  grad.addColorStop(0,'#0d0d1e'); grad.addColorStop(1,'#09090f');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  drawIsoFloor3D(ctx);
+  drawIsoKitchen3D(ctx);
+  // Sort by depth (painter's algorithm)
+  const {cols} = isoLayout;
+  const bn=bottleneck();
+  const bnStates=new Set(bn?({
+    servers:['waiting_order','waiting_delivery'],
+    chefs:['waiting_food'],cleaners:['dirty'],receptionists:[],
+  }[bn]||[]):[]);
+  const sorted=tables.map((t,i)=>({t,i,depth:(i%cols)+Math.floor(i/cols)})).sort((a,b)=>a.depth-b.depth);
+  for (const {t,i} of sorted) {
+    const pos=isoLayout.positions[i]; if (!pos) continue;
+    drawIsoTable3D(ctx, t, pos.sx, pos.sy, bnStates.has(t.state));
+    drawIsoTableChars3D(ctx, t, pos.sx, pos.sy);
+  }
+  drawIsoQueue3D(ctx);
+  drawHUD(ctx, W, H);
+}
+
+// ============================================================
+// CHARACTER SPRITES
+// ============================================================
+// Draw a pixel-art humanoid. (x,y) = top-center of character.
+// hat: null | 'chef' | 'server' | 'cleaner' | 'receptionist'
+function drawChar(ctx, x, y, headColor, bodyColor, hat) {
+  const yOff = hat ? 5 : 0;
+  if (hat === 'chef') {
+    // Tall white chef toque
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x-5, y, 10, 3);
+    ctx.fillRect(x-3, y+3, 6, 2);
+  } else if (hat === 'server') {
+    // Flat amber service cap with small gold pin
+    ctx.fillStyle = '#78350f'; ctx.fillRect(x-4, y+1, 8, 3);   // dome
+    ctx.fillStyle = '#92400e'; ctx.fillRect(x-5, y+3, 10, 2);  // wide brim
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(x-1, y+2, 2, 2);   // pin/badge
+  } else if (hat === 'cleaner') {
+    // Blue backward baseball cap
+    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(x-4, y+1, 8, 3);   // cap body
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(x-4, y+1, 8, 1);   // highlight
+    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(x+3, y+3, 4, 1);   // back bill
+  } else if (hat === 'receptionist') {
+    // Green peaked formal cap with gold band
+    ctx.fillStyle = '#15803d'; ctx.fillRect(x-3, y, 6, 3);     // dome
+    ctx.fillStyle = '#166534'; ctx.fillRect(x-5, y+3, 10, 2);  // brim
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(x-3, y+3, 6, 1);   // gold band
+  }
+  // Head
+  ctx.fillStyle = headColor; ctx.fillRect(x-3, y+yOff, 6, 6);
+  // Eyes
+  ctx.fillStyle = '#00000066';
+  ctx.fillRect(x-2, y+yOff+1, 1, 2); ctx.fillRect(x+1, y+yOff+1, 1, 2);
+  // Body
+  ctx.fillStyle = bodyColor; ctx.fillRect(x-4, y+yOff+6, 8, 7);
+  // Legs (walking animation)
+  const walk = Math.sin(frameCount*0.2);
+  ctx.fillStyle = '#0f0f22';
+  ctx.fillRect(x-4, y+yOff+13, 3, 4 + (walk>0?1:0));
+  ctx.fillRect(x+1, y+yOff+13, 3, 4 + (walk<0?1:0));
+}
+function drawCustomer(ctx, x, y)      { drawChar(ctx, x, y, '#2dd4bf', '#0f766e', null); }
+function drawServer(ctx, x, y)        { drawChar(ctx, x, y, '#fbbf24', '#92400e', 'server'); }
+function drawChef(ctx, x, y)          { drawChar(ctx, x, y, '#fdba74', '#c2410c', 'chef'); }
+function drawCleaner(ctx, x, y)       { drawChar(ctx, x, y, '#60a5fa', '#1e40af', 'cleaner'); }
+function drawReceptionist(ctx, x, y)  { drawChar(ctx, x, y, '#4ade80', '#15803d', 'receptionist'); }
+
+// ============================================================
+// DRAW FLOOR
+// ============================================================
+function drawFloor(ctx, W, H) {
+  ctx.fillStyle = '#09090f'; ctx.fillRect(0,0,W,H);
+  // Subtle tile grid on floor area
+  ctx.strokeStyle = '#0e0e1e'; ctx.lineWidth = 1;
+  const ts = 20;
+  for (let x=0; x<W; x+=ts) { ctx.beginPath(); ctx.moveTo(x,KITCHEN_H); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y=KITCHEN_H; y<H; y+=ts) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  // Floor edge highlight
+  ctx.fillStyle = '#0c0c1e'; ctx.fillRect(0,H-22,W,22);
+}
+
+// ============================================================
+// DRAW KITCHEN ZONE
+// ============================================================
+function drawKitchen(ctx, W) {
+  ctx.fillStyle = '#0b0b1a'; ctx.fillRect(0,0,W,KITCHEN_H);
+  // Back wall
+  ctx.fillStyle = '#111128'; ctx.fillRect(0,0,W,18);
+  // Wall tiles
+  ctx.strokeStyle = '#14142e'; ctx.lineWidth=1;
+  for (let x=0;x<W;x+=28) { ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,18);ctx.stroke(); }
+
+  // KITCHEN label
+  ctx.font='bold 10px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='#000'; ctx.fillText('[ KITCHEN ]', 9, 15);
+  ctx.fillStyle='#5a5a9a'; ctx.fillText('[ KITCHEN ]', 8, 14);
+
+  // Counter bar
+  ctx.fillStyle = '#1a1a32'; ctx.fillRect(0, KITCHEN_H-12, W, 12);
+  ctx.fillStyle = '#22223e'; ctx.fillRect(0, KITCHEN_H-12, W, 3);
+  ctx.fillStyle = '#14142a'; ctx.fillRect(0, KITCHEN_H-2,  W, 2);
+
+  // Counter equipment dots
+  for (let x=30;x<W-20;x+=40) {
+    ctx.fillStyle='#1e1e38'; ctx.fillRect(x,KITCHEN_H-11,24,8);
+    ctx.fillStyle='#28283e'; ctx.fillRect(x+1,KITCHEN_H-10,22,6);
+  }
+
+  // Chefs in kitchen
+  const chefCount = Math.min(cfg.chefs, 8);
+  const chefSpacing = Math.max(50, (W-60)/Math.max(1,chefCount));
+  for (let i=0;i<chefCount;i++) {
+    const cx = 40 + i*chefSpacing;
+    drawChef(ctx, cx, KITCHEN_H-52);
+  }
+
+  // Cooking pots above tables currently cooking
+  for (const t of tables) {
+    if (t.state !== 'cooking') continue;
+    const pos = tablePositions[t.id]; if (!pos) continue;
+    const potX = pos.x + TABLE_W/2;
+    const potY = 22;
+    const prog = Math.min(1, t.timer/t.dur);
+
+    // Pot body
+    ctx.fillStyle='#222238'; ctx.fillRect(potX-9,potY,18,14);
+    ctx.fillStyle='#1a1a30'; ctx.fillRect(potX-7,potY+2,14,10);
+    // Pot rim
+    ctx.fillStyle='#2e2e4e'; ctx.fillRect(potX-10,potY-2,20,4);
+    ctx.fillStyle='#383858'; ctx.fillRect(potX-10,potY-2,20,2);
+    // Handle
+    ctx.fillStyle='#333350'; ctx.fillRect(potX-14,potY+2,4,8); ctx.fillRect(potX+10,potY+2,4,8);
+
+    // Flame (animated color)
+    const flameA = frameCount%16<8?'#ef4444':'#f97316';
+    const flameB = '#fbbf24';
+    ctx.fillStyle=flameA; ctx.fillRect(potX-6,potY+13,4,4); ctx.fillRect(potX+2,potY+13,4,4);
+    ctx.fillStyle=flameB; ctx.fillRect(potX-4,potY+12,3,3); ctx.fillRect(potX+1,potY+12,3,3);
+
+    // Steam (animated)
+    const sa = 0.3 + Math.sin(frameCount*0.15+t.id*1.3)*0.2;
+    ctx.fillStyle=`rgba(180,180,255,${sa})`;
+    ctx.fillRect(potX-3,potY-7,2,5); ctx.fillRect(potX+1,potY-9,2,6); ctx.fillRect(potX+4,potY-6,2,4);
+
+    // Cook progress bar above pot
+    ctx.fillStyle='#14142a'; ctx.fillRect(potX-12,potY-12,24,4);
+    ctx.fillStyle='#ea580c'; ctx.fillRect(potX-12,potY-12,24*prog,4);
+  }
+
+  // Floor label at entrance
+  ctx.font='bold 9px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='#000'; ctx.fillText('ENTRANCE', 9, KITCHEN_H+15);
+  ctx.fillStyle='#3a3a6a'; ctx.fillText('ENTRANCE', 8, KITCHEN_H+14);
+}
+
+// ============================================================
+// DRAW A TABLE
+// ============================================================
+function drawTable(ctx, t, x, y, isBN) {
+  const bg     = STATE_BG[t.state]    || '#0c0c1c';
+  const border = STATE_COLOR[t.state] || '#2a2a48';
+  const LABEL_STRIP = 20; // px reserved at bottom for label + progress bar
+
+  // Chairs (behind table)
+  ctx.fillStyle='#161628';
+  ctx.fillRect(x-9, y+8,  7,12); ctx.fillRect(x-9, y+TABLE_H-22, 7,12);
+  ctx.fillRect(x+TABLE_W+2, y+8, 7,12); ctx.fillRect(x+TABLE_W+2, y+TABLE_H-22, 7,12);
+  ctx.fillStyle='#1e1e38';
+  ctx.fillRect(x-9, y+8, 7, 2); ctx.fillRect(x-9, y+8, 2, 12);
+  ctx.fillRect(x-9, y+TABLE_H-22, 7, 2); ctx.fillRect(x-9, y+TABLE_H-22, 2, 12);
+  ctx.fillRect(x+TABLE_W+2, y+8, 7, 2); ctx.fillRect(x+TABLE_W+9, y+8, -2, 12);
+  ctx.fillRect(x+TABLE_W+2, y+TABLE_H-22, 7, 2); ctx.fillRect(x+TABLE_W+9, y+TABLE_H-22, -2, 12);
+
+  // Drop shadow
+  ctx.fillStyle='#00000070'; ctx.fillRect(x+4,y+4,TABLE_W,TABLE_H);
+
+  // Table body
+  ctx.fillStyle=bg; ctx.fillRect(x,y,TABLE_W,TABLE_H);
+
+  // Dark label strip at bottom
+  ctx.fillStyle='rgba(0,0,0,0.62)'; ctx.fillRect(x, y+TABLE_H-LABEL_STRIP, TABLE_W, LABEL_STRIP);
+
+  // Border
+  if (isBN) {
+    const pulse = 0.5+Math.sin(frameCount*0.18)*0.5;
+    ctx.strokeStyle=`rgba(239,68,68,${pulse})`; ctx.lineWidth=2.5;
+  } else {
+    ctx.strokeStyle=border; ctx.lineWidth=1.5;
+  }
+  ctx.strokeRect(x+1,y+1,TABLE_W-2,TABLE_H-2);
+  // Inner inset line
+  ctx.strokeStyle=border+'30'; ctx.lineWidth=1;
+  ctx.strokeRect(x+3,y+3,TABLE_W-6,TABLE_H-LABEL_STRIP-4);
+
+  // Table surface tint
+  ctx.fillStyle=border+'0c'; ctx.fillRect(x+4,y+4,TABLE_W-8,TABLE_H-LABEL_STRIP-8);
+
+  // ── TOP HEADER ROW: ID pill + check-in badge ──
+  // ID pill background
+  ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(x+3,y+2,22,13);
+  ctx.font='bold 10px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='#c0c0e8'; ctx.fillText('T'+(t.id+1), x+5, y+12);
+
+  // Check-in badge (top-right corner)
+  if (t.checkInPending && !t.checkInActive) {
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(x+TABLE_W-26, y+2, 23, 13);
+    ctx.font='bold 10px Courier New'; ctx.textAlign='right';
+    ctx.fillStyle='#fb923c'; ctx.fillText('H2O', x+TABLE_W-4, y+12);
+  } else if (t.checkInActive) {
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(x+TABLE_W-26, y+2, 23, 13);
+    ctx.font='bold 10px Courier New'; ctx.textAlign='right';
+    ctx.fillStyle='#7dd3fc'; ctx.fillText('SRV', x+TABLE_W-4, y+12);
+  }
+
+  // ── SATISFACTION BAR (4px, full width inner) ──
+  if (t.party) {
+    const sp = t.sat/100;
+    const satY = y+16;
+    ctx.fillStyle='#0a0a18'; ctx.fillRect(x+4, satY, TABLE_W-8, 4);
+    ctx.fillStyle=satCol(t.sat); ctx.fillRect(x+4, satY, (TABLE_W-8)*sp, 4);
+    // Shine
+    ctx.fillStyle='#ffffff25'; ctx.fillRect(x+4, satY, (TABLE_W-8)*sp, 2);
+    // Sat % label to the right of bar
+    ctx.font='bold 8px Courier New'; ctx.textAlign='right';
+    ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillText(Math.round(t.sat)+'%', x+TABLE_W-3, satY+10);
+    ctx.fillStyle=satCol(t.sat);     ctx.fillText(Math.round(t.sat)+'%', x+TABLE_W-4, satY+9);
+
+    // ── PARTY DOTS ──
+    const size = Math.min(t.party.size, 6);
+    const dotR=4, dotSp=dotR*2+3;
+    const totalDotW = size*dotSp - 3;
+    const dotStartX = x+TABLE_W/2 - totalDotW/2 + dotR;
+    const dotY = y+32;
+    for (let i=0;i<size;i++) {
+      const dx = dotStartX + i*dotSp;
+      ctx.beginPath(); ctx.arc(dx, dotY, dotR, 0, Math.PI*2);
+      ctx.fillStyle=satCol(t.sat); ctx.fill();
+      // Outline
+      ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=0.8; ctx.stroke();
+      // Shine
+      ctx.beginPath(); ctx.arc(dx-1, dotY-1.5, 1.5, 0, Math.PI*2);
+      ctx.fillStyle='#ffffff50'; ctx.fill();
+    }
+  }
+
+  // ── STATE LABEL (in the dark strip) ──
+  ctx.font='bold 10px Courier New'; ctx.textAlign='center';
+  ctx.fillStyle=border; ctx.fillText(STATE_LABEL[t.state]||t.state, x+TABLE_W/2, y+TABLE_H-LABEL_STRIP+11);
+
+  // ── PROGRESS BAR (bottom of dark strip) ──
+  if (t.dur>1 && t.timer>0) {
+    const prog = Math.min(1, t.timer/t.dur);
+    const pbY  = y+TABLE_H-5;
+    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(x+4, pbY-3, TABLE_W-8, 4);
+    ctx.fillStyle=border;            ctx.fillRect(x+4, pbY-3, (TABLE_W-8)*prog, 4);
+    ctx.fillStyle='#ffffff22';       ctx.fillRect(x+4, pbY-3, (TABLE_W-8)*prog, 2);
+  }
+
+  // Character sprites on/near table
+  drawTableCharacter(ctx, t, x, y);
+}
+
+// ============================================================
+// DRAW CHARACTER ON/NEAR TABLE
+// ============================================================
+function drawTableCharacter(ctx, t, tx, ty) {
+  const cx = tx + TABLE_W/2;
+  if (t.state==='empty'||t.state==='dirty') return;
+
+  if (t.state==='seating') {
+    const prog = t.dur>0 ? Math.min(1,t.timer/t.dur) : 1;
+    const eX = canvasW*0.06, eY = canvasH-24;
+    const charX = eX + (cx-eX)*prog;
+    const charY = eY + (ty+6-eY)*prog;
+    drawCustomer(ctx, charX, charY);
+    // Receptionist leads the way (slightly ahead)
+    const rX = eX + (cx-eX)*Math.min(1,prog+0.15);
+    const rY = eY + (ty+6-eY)*Math.min(1,prog+0.15);
+    if (prog < 0.85) drawReceptionist(ctx, rX-14, rY);
+    return;
+  }
+
+  if (t.state==='cleaning') {
+    // Cleaner scrubbing at table
+    const wobble = Math.sin(frameCount*0.3)*2;
+    drawCleaner(ctx, cx+wobble, ty+6);
+    return;
+  }
+
+  if (t.state==='ordering') {
+    drawCustomer(ctx, cx-12, ty+6);
+    drawServer(ctx, cx+12, ty+6);
+    return;
+  }
+
+  if (t.state==='delivering') {
+    const prog = t.dur>0 ? Math.min(1,t.timer/t.dur) : 1;
+    const startY = KITCHEN_H - 8;
+    const charY = startY + (ty+6-startY)*prog;
+    drawServer(ctx, cx, charY);
+    if (t.party) drawCustomer(ctx, cx-16, ty+6);
+    return;
+  }
+
+  if (t.state==='eating') {
+    const size = Math.min(t.party?t.party.size:1, 3);
+    const sp = Math.min(18, (TABLE_W-20)/Math.max(1,size-1));
+    const startX = cx - (size-1)*sp/2;
+    for (let i=0;i<size;i++) drawCustomer(ctx, startX+i*sp, ty+6);
+    return;
+  }
+
+  if (t.state==='leaving') {
+    const prog = Math.min(1,t.timer/t.dur);
+    ctx.globalAlpha = 1 - prog*0.7;
+    drawCustomer(ctx, cx + prog*20, ty+6);
+    ctx.globalAlpha = 1;
+    return;
+  }
+
+  // Waiting states: show anxious customer
+  if (t.party && (t.state==='waiting_order'||t.state==='waiting_food'||t.state==='waiting_delivery')) {
+    // Slight impatient bounce
+    const bounce = Math.sin(frameCount*0.12)*1.5;
+    drawCustomer(ctx, cx, ty+6+bounce);
+    return;
+  }
+}
+
+// ============================================================
+// DRAW QUEUE AT ENTRANCE
+// ============================================================
+function drawQueue(ctx, W, H) {
+  if (arrQ.length === 0) return;
+  const maxVis = Math.min(arrQ.length, 10);
+  const startX = CANVAS_PAD + 14;
+  const baseY = H - 6;
+
+  for (let i=0;i<maxVis;i++) {
+    const p = arrQ[i];
+    const x = startX + i*14;
+    if (x > W*0.28) break;
+    const waitFrac = Math.min(1,(simTime-p.at)/p.patience);
+    const pc = waitFrac<0.5?'#2dd4bf':waitFrac<0.8?'#fbbf24':'#ef4444';
+    ctx.fillStyle=pc;       ctx.fillRect(x-3,baseY-14,6,5);
+    ctx.fillStyle=pc+'aa';  ctx.fillRect(x-4,baseY-9,8,7);
+    ctx.fillStyle='#0f0f22';
+    ctx.fillRect(x-4,baseY-2,3,3); ctx.fillRect(x+1,baseY-2,3,3);
+  }
+  if (arrQ.length > maxVis) {
+    ctx.font='bold 9px Courier New'; ctx.textAlign='left';
+    ctx.fillStyle='#00000099'; ctx.fillText('+'+(arrQ.length-maxVis), startX+maxVis*14+3, baseY-4);
+    ctx.fillStyle='#6060a0';   ctx.fillText('+'+(arrQ.length-maxVis), startX+maxVis*14+2, baseY-5);
+  }
+}
+
+// ============================================================
+// DRAW HUD OVERLAYS
+// ============================================================
+function drawHUD(ctx, W, H) {
+  const occ = tables.filter(t=>t.party).length;
+  ctx.font='bold 10px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='#00000099'; ctx.fillText(`${occ}/${tables.length} occupied`, 9, KITCHEN_H+14);
+  ctx.fillStyle='#5a5a9a';   ctx.fillText(`${occ}/${tables.length} occupied`, 8, KITCHEN_H+13);
+  if (arrQ.length > 0) {
+    const qCol = arrQ.length>5?'#ef4444':'#f59e0b';
+    ctx.fillStyle='#00000099'; ctx.fillText(`${arrQ.length} queued`, 9, KITCHEN_H+27);
+    ctx.fillStyle=qCol;        ctx.fillText(`${arrQ.length} queued`, 8, KITCHEN_H+26);
+  }
+
+  // ── REPUTATION / DEMAND METER ──
+  // Shows demandMod visually — drops visibly when satisfaction falls
+  const meterX = W - 110, meterY = KITCHEN_H + 8;
+  const meterW = 96, meterH = 8;
+  const repPct = Math.max(0, Math.min(1, (demandMod - 0.1) / 1.15)); // normalize 0.1–1.25 → 0–1
+  const repCol = repPct > 0.7 ? '#10b981' : repPct > 0.45 ? '#f59e0b' : '#ef4444';
+  const repLabel = repPct > 0.7 ? 'BUSY' : repPct > 0.45 ? 'SLOW' : 'DEAD';
+
+  // Label
+  ctx.font='bold 9px Courier New'; ctx.textAlign='right';
+  ctx.fillStyle='#00000099'; ctx.fillText('REPUTATION', meterX+meterW+1, meterY+8);
+  ctx.fillStyle='#6060a0';   ctx.fillText('REPUTATION', meterX+meterW,   meterY+7);
+
+  // Bar background
+  ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(meterX-2, meterY+10, meterW+4, meterH+4);
+  ctx.fillStyle='#0a0a18';         ctx.fillRect(meterX,   meterY+12, meterW,   meterH);
+  // Bar fill
+  ctx.fillStyle=repCol; ctx.fillRect(meterX, meterY+12, meterW*repPct, meterH);
+  ctx.fillStyle='#ffffff22'; ctx.fillRect(meterX, meterY+12, meterW*repPct, meterH/2);
+  // Border
+  ctx.strokeStyle=repCol+'55'; ctx.lineWidth=1;
+  ctx.strokeRect(meterX, meterY+12, meterW, meterH);
+
+  // Status badge
+  ctx.fillStyle=repCol+'33'; ctx.fillRect(meterX, meterY+22, 30, 11);
+  ctx.font='bold 8px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle=repCol; ctx.fillText(repLabel, meterX+3, meterY+31);
+  // Percentage
+  ctx.font='bold 8px Courier New'; ctx.textAlign='right';
+  ctx.fillStyle='#9090c0'; ctx.fillText(Math.round(demandMod*100)+'%', meterX+meterW, meterY+31);
+
+  if (!simRunning) {
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#f59e0b'; ctx.font='bold 20px Courier New'; ctx.textAlign='center';
+    ctx.shadowColor='#000'; ctx.shadowBlur=12;
+    ctx.fillText('[ PAUSED ]', W/2, H/2);
+    ctx.shadowBlur=0;
+    ctx.font='11px Courier New'; ctx.fillStyle='#9ca3af';
+    ctx.fillText('click ▶ Play to resume', W/2, H/2+22);
+  }
+}
+
+// ============================================================
+// MAIN RENDER
+// ============================================================
+function renderGame() {
+  const canvas = document.getElementById('gameCanvas');
+  if (!canvas) return;
+  if (!canvas.width || !canvas.height) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  frameCount++;
+  // All drawing uses CSS-pixel dimensions; dpr scale handles sharpness
+  const W = canvas.width  / dpr;
+  const H = canvas.height / dpr;
+
+  if (mode3D) { renderGame3D(ctx, W, H); return; }
+
+  drawFloor(ctx, W, H);
+  drawKitchen(ctx, W);
+
+  if (tablePositions.length !== tables.length) computeTablePositions(W,H);
+
+  // Bottleneck state detection
+  const bn = bottleneck();
+  const bnStates = new Set(bn ? ({
+    servers:['waiting_order','waiting_delivery'],
+    chefs:['waiting_food'], cleaners:['dirty'], receptionists:[],
+  }[bn]||[]) : []);
+
+  for (let i=0;i<tables.length;i++) {
+    const t=tables[i], pos=tablePositions[i];
+    if (!pos) continue;
+    drawTable(ctx, t, pos.x, pos.y, bnStates.has(t.state));
+  }
+
+  drawQueue(ctx, W, H);
+  drawHUD(ctx, W, H);
+}
+
+// ============================================================
+// 60FPS RENDER LOOP
+// ============================================================
+function renderLoop() {
+  const canvas = document.getElementById('gameCanvas');
+  if (canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const nW = Math.floor(canvas.offsetWidth  * dpr);
+    const nH = Math.floor(canvas.offsetHeight * dpr);
+    if (canvas.width !== nW || canvas.height !== nH) {
+      canvas.width  = nW;
+      canvas.height = nH;
+      canvasW = nW;
+      canvasH = nH;
+      computeTablePositions(nW, nH);
+      isoLayout = null;
+    }
+    renderGame();
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+// ============================================================
+// UI REFRESH (DOM only — topbar, qbar, sidebar)
+// ============================================================
+function refreshUI() {
+  updateTopBar();
+  updateQueueBar();
+  updateSidebar();
+}
+
+function updateTopBar() {
+  const profit = kpi.rev - kpi.labor;
+  $('t-rev').textContent    = fmt$(kpi.rev);
+  $('t-labor').textContent  = fmt$(kpi.labor);
+  $('t-profit').textContent = fmt$(profit);
+  $('t-profit').style.color = profit>=0?'#10b981':'#ef4444';
+  $('t-served').textContent = kpi.served;
+  $('t-lost').textContent   = kpi.lost;
+  $('t-time').textContent   = fmtST(simTime);
+  const hrRate=(cfg.receptionists*C.COST_REC+cfg.servers*C.COST_SRV+cfg.chefs*C.COST_CHF+cfg.cleaners*C.COST_CLN)*3600;
+  $('lrate').textContent = 'Labor: '+fmt$(hrRate)+'/hr';
+}
+
+function updateQueueBar() {
+  const q0el=$('q0');
+  if (arrQ.length===0) {
+    q0el.textContent='0'; q0el.style.color='#4b5563';
+    $('q0-pbar').style.width='0%';
+  } else {
+    q0el.textContent=arrQ.length;
+    const maxFrac=Math.max(...arrQ.map(p=>(simTime-p.at)/p.patience));
+    const pbar=$('q0-pbar');
+    pbar.style.width=Math.min(100,maxFrac*100)+'%';
+    if (maxFrac<0.5)      {q0el.style.color='#4b5563';pbar.style.background='#10b981';}
+    else if (maxFrac<0.75){q0el.style.color='#f59e0b';pbar.style.background='#f59e0b';}
+    else                  {q0el.style.color='#ef4444';pbar.style.background='#ef4444';}
+  }
+  $('q1').textContent=count('seating');
+  $('q2').textContent=count('waiting_order');
+  $('q3').textContent=count('ordering');
+  $('q4').textContent=count('waiting_food');
+  $('q5').textContent=count('cooking');
+  $('q6').textContent=count('waiting_delivery')+count('delivering');
+  $('q7').textContent=count('eating');
+  $('q8').textContent=count('dirty');
+  $('q9').textContent=count('cleaning');
+}
+
+function updateSidebar() {
+  const sat=Math.round(kpi.sat), qual=Math.round(kpi.qual);
+  $('kv-sat').textContent=sat+'%';   $('kv-sat').style.color=satCol(sat);
+  $('kv-qual').textContent=qual+'%'; $('kv-qual').style.color=satCol(qual);
+  setBar('kb-sat',sat,100); setBar('kb-qual',qual,100);
+
+  setUtil('rec',ut.rec); setUtil('srv',ut.srv); setUtil('chf',ut.chf); setUtil('cln',ut.cln);
+  ['rec','srv','chf','cln'].forEach(r=>{
+    const f=$('uf-'+r); if (!f) return;
+    f.style.width=Math.round(ut[r]*100)+'%'; f.style.background=uCol(ut[r]);
+  });
+
+  if (simTime>1800) {
+    const revHr=kpi.rev/(simTime/3600);
+    $('km-revhr').textContent=fmt$(revHr)+'/h';
+    $('km-revhr').style.color=revHr>0?'#10b981':'#ef4444';
+  } else { $('km-revhr').textContent='—'; }
+  const dmPct=Math.round(demandMod*100);
+  $('km-demand').textContent=dmPct+'%';
+  $('km-demand').style.color=dmPct>=95?'#10b981':dmPct>=72?'#f59e0b':'#ef4444';
+
+  const bn=bottleneck(), full=tablesFull(), box=$('bnbox');
+  if (bn&&simTime>300) { box.style.display='block'; $('bntext').textContent=bnText(bn); }
+  else if (full)       { box.style.display='block'; $('bntext').textContent=bnText('tables_full'); }
+  else                 { box.style.display='none'; }
+
+  // Insights
+  const ins=genInsights();
+  $('inslist').innerHTML=ins.map(i=>`<div class="ins ${i.t}">${i.m}</div>`).join('');
+}
+
+function setBar(id,val,max) {
+  const el=$(id); if (!el) return;
+  el.style.width=(Math.min(1,Math.max(0,val/max))*100)+'%';
+  el.style.background=satCol(val);
+}
+function setUtil(role,u) {
+  const c=uCol(u);
+  const ku=$('ku-'+role); if (ku){ku.textContent=pct(u);ku.style.color=c;}
+  const bar=$('kb-'+role); if (bar){bar.style.width=Math.round(u*100)+'%';bar.style.background=c;}
+}
+
+// ============================================================
+// INSIGHTS
+// ============================================================
+function genInsights() {
+  const out=[];
+  if (simTime<120) { out.push({t:'tip',m:'Sim running — insights soon...'}); return out; }
+  const bn=bottleneck(), full=tablesFull();
+  if (full) out.push({t:'warn',m:`🪑 All tables full — ${arrQ.length} parties queued.`});
+  else if (bn==='chefs')        out.push({t:'bad',m:`👨‍🍳 ${count('waiting_food')} orders queued. Quality ${Math.round(kpi.qual)}%.`});
+  else if (bn==='servers')      out.push({t:'bad',m:`🧑‍💼 ${count('waiting_order')+count('waiting_delivery')} tables waiting on servers.`});
+  else if (bn==='cleaners')     out.push({t:'warn',m:`🧹 ${count('dirty')} dirty tables blocking seats.`});
+  else if (bn==='receptionists')out.push({t:'warn',m:`💁 ${arrQ.length} waiting, ${count('empty')} empty table(s).`});
+  if (kpi.lost>5)  out.push({t:'bad',m:`🚪 ${kpi.lost} guests walked out — waited too long.`});
+  if (kpi.qual<68) out.push({t:'bad',m:`📉 Food quality ${Math.round(kpi.qual)}% — chefs overloaded.`});
+  if (kpi.sat>86&&!bn) out.push({t:'good',m:`😊 Satisfaction ${Math.round(kpi.sat)}% — well balanced!`});
+  if (simTime>2400) {
+    const hrs=simTime/3600, rh=kpi.rev/hrs, ch=kpi.labor/hrs;
+    if (rh<ch) out.push({t:'bad',m:`💸 ${fmt$(rh)}/hr < ${fmt$(ch)}/hr labor.`});
+    else out.push({t:'good',m:`💰 ${fmt$(rh)}/hr vs ${fmt$(ch)}/hr (profitable).`});
+  }
+  if (!out.length) out.push({t:'tip',m:`📊 Balanced. Try a scenario preset.`});
+  return out.slice(0,4);
+}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+function toggleDoor() {
+  doorsOpen=!doorsOpen;
+  const btn=$('btn-door'), banner=$('door-banner');
+  if (doorsOpen) { btn.textContent='🚪 Doors'; btn.className='tbtn'; banner.style.display='none'; }
+  else           { btn.textContent='🔓 Closed'; btn.className='tbtn on'; banner.style.display='block'; }
+}
+function toggleReservations() {
+  reservationsOnly=!reservationsOnly;
+  const btn=$('btn-res');
+  if (reservationsOnly) { btn.textContent='📅 Res✓'; btn.className='tbtn on'; if (!doorsOpen) toggleDoor(); }
+  else                  { btn.textContent='📅 Res';  btn.className='tbtn'; }
+}
+function togglePlay() {
+  simRunning=!simRunning;
+  const btn=$('btn-play');
+  if (simRunning) { btn.textContent='⏸ Play'; btn.className='tbtn on'; if (!intervalId) intervalId=setInterval(tick,C.TICK_MS); }
+  else            { btn.textContent='▶ Resume'; btn.className='tbtn danger'; }
+}
+function resetSim() {
+  simRunning=false;
+  if (intervalId){clearInterval(intervalId);intervalId=null;}
+  simTime=0; uiTick=0; arrQ=[]; nextArrival=rnd(20,50);
+  demandMod=1.0; satEMA=80;
+  if (!doorsOpen) toggleDoor();
+  if (reservationsOnly) toggleReservations();
+  kpi={rev:0,labor:0,served:0,lost:0,sat:80,qual:90,wSeatSum:0,wSeatN:0,ticketSum:0,ticketN:0,cleanSum:0,cleanN:0,hist:[]};
+  ut={rec:0,srv:0,chf:0,cln:0};
+  initTables(); tablePositions=[]; isoLayout=null;
+  $('btn-play').textContent='⏸ Play'; $('btn-play').className='tbtn on';
+  simRunning=true; intervalId=setInterval(tick,C.TICK_MS);
+  refreshUI();
+}
+function setSpeed(s) {
+  simSpeed=s;
+  [1,2,4,8].forEach(v=>{const b=$('spd-'+v);if(b)b.className='tbtn'+(v===s?' on':'');});
+}
+function adj(role,delta) {
+  const mn={tables:1,receptionists:0,servers:0,chefs:0,cleaners:0};
+  const mx={tables:20,receptionists:8,servers:8,chefs:8,cleaners:8};
+  cfg[role]=Math.max(mn[role],Math.min(mx[role],cfg[role]+delta));
+  $('sv-'+role).textContent=cfg[role];
+  if (role==='tables') {
+    if (cfg.tables>tables.length) { while(tables.length<cfg.tables) tables.push(mkTable(tables.length)); }
+    else if (cfg.tables<tables.length) {
+      const active=tables.filter(t=>t.state!=='empty'&&t.state!=='dirty');
+      const inactive=tables.filter(t=>t.state==='empty'||t.state==='dirty');
+      const merged=[...active,...inactive].slice(0,cfg.tables);
+      while(merged.length<cfg.tables) merged.push(mkTable(merged.length));
+      tables=merged;
+    }
+    tables.forEach((t,i)=>t.id=i);
+    tablePositions=[]; isoLayout=null;
+  }
+}
+
+// ============================================================
+// PRESETS & MODAL
+// ============================================================
+const PRESETS = {
+  balanced:        {tables:8,  receptionists:2,servers:3,chefs:2,cleaners:2},
+  too_many_tables: {tables:16, receptionists:2,servers:3,chefs:2,cleaners:2},
+  chef_shortage:   {tables:10, receptionists:2,servers:3,chefs:1,cleaners:2},
+  server_shortage: {tables:10, receptionists:2,servers:1,chefs:2,cleaners:2},
+  cleaner_shortage:{tables:12, receptionists:2,servers:3,chefs:2,cleaners:0},
+  overstaffed:     {tables:4,  receptionists:4,servers:6,chefs:5,cleaners:4},
+};
+const PRESET_INFO = {
+  balanced:        {title:'✅ Balanced Restaurant',       sub:'8 tables · 2 rec · 3 servers · 2 chefs · 2 cleaners', body:'Baseline scenario — staff proportional to tables. Revenue, quality, and satisfaction all stay healthy. Use as benchmark.', watch:'Satisfaction above 80%. Staff util bars stay green. Revenue per table near maximum.'},
+  too_many_tables: {title:'⚠️ Too Many Tables',           sub:'16 tables · same staffing', body:'Doubles tables without adding staff. Physical capacity and operational capacity are different things — chefs, servers, and cleaners all get overwhelmed.', watch:'Dirty tables pile up. Food quality drops. Satisfaction erodes. Revenue-per-table falls even as total revenue grows slightly.'},
+  chef_shortage:   {title:'🔥 Chef Shortage',             sub:'10 tables · only 1 chef',  body:'A single chef can\'t keep up with 10 tables. Food takes longer, quality falls, servers wait for food that isn\'t cooked yet.', watch:'Chef queue grows. Food quality drops below 70%. Ticket times stretch out. Bottleneck panel flags chefs.'},
+  server_shortage: {title:'📋 Server Shortage',           sub:'10 tables · only 1 server', body:'One server covering 10 tables — orders stall, deliveries stall. Even when chefs are ready, the food sits waiting. The server is the entire constraint.', watch:'Wait Order and Food Ready stages stack up. Satisfaction drops fast. Tables appear active but revenue doesn\'t flow.'},
+  cleaner_shortage:{title:'🧹 No Cleaners',               sub:'10 tables · zero cleaners', body:'Without cleaners, tables never reset after customers leave. All capacity accumulates as dirty and unavailable — revenue stops completely.', watch:'All tables go Dirty. Queue grows unserved. Revenue flatlines. This breaks the whole pipeline.'},
+  overstaffed:     {title:'💸 Overstaffed',               sub:'4 tables · large payroll',  body:'More staff than 4 tables need. Service is fast and quality is high — but labor cost far exceeds revenue. Right-sizing matters.', watch:'Labor cost outpaces revenue. Staff utilization stays low. Profit goes deeply negative.'},
+};
+function applyPreset(name) {
+  const info=PRESET_INFO[name], p=PRESETS[name]; if (!p) return;
+  if (!info) { _doApplyPreset(name); return; }
+  pendingPreset=name;
+  $('m-title').textContent=info.title; $('m-sub').textContent=info.sub;
+  $('m-body').textContent=info.body;   $('m-watch').textContent=info.watch;
+  $('m-run-btn').onclick=()=>{closeModal();_doApplyPreset(pendingPreset);};
+  $('modal-overlay').className='open';
+}
+function closeModal() { $('modal-overlay').className=''; pendingPreset=null; }
+function _doApplyPreset(name) {
+  const p=PRESETS[name]; if (!p) return;
+  Object.assign(cfg,p);
+  Object.keys(p).forEach(k=>{const e=$('sv-'+k);if(e)e.textContent=cfg[k];});
+  resetSim();
+}
+
+// ============================================================
+// TOOLTIP
+// ============================================================
+(function setupTooltips(){
+  const tip=document.getElementById('tooltip');
+  function showTip(el,e){
+    const title=el.dataset.tip, desc=el.dataset.tipdesc; if(!title) return;
+    tip.innerHTML=`<strong>${title}</strong>${desc}`; tip.style.display='block'; moveTip(e);
+  }
+  function moveTip(e){
+    const x=e.clientX+14,y=e.clientY-8,W=window.innerWidth,H=window.innerHeight;
+    const tw=tip.offsetWidth,th=tip.offsetHeight;
+    tip.style.left=Math.min(x,W-tw-6)+'px'; tip.style.top=Math.min(y,H-th-6)+'px';
+  }
+  function hideTip(){ tip.style.display='none'; }
+  document.addEventListener('mouseover',e=>{ const el=e.target.closest('[data-tip]'); if(el)showTip(el,e); else hideTip(); });
+  document.addEventListener('mousemove',e=>{ if(tip.style.display==='block') moveTip(e); });
+  document.addEventListener('mouseout', e=>{ if(!e.relatedTarget||!e.relatedTarget.closest('[data-tip]')) hideTip(); });
+  document.addEventListener('click',hideTip);
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+})();
+
+// ============================================================
+// FIRST PERSON MODE — Three.js
+// ============================================================
+const FP_CC = {
+  chef:         {head:0xfdba74,body:0xc2410c},
+  server:       {head:0xfbbf24,body:0x92400e},
+  cleaner:      {head:0x60a5fa,body:0x1e40af},
+  receptionist: {head:0x4ade80,body:0x15803d},
+  customer:     {head:0x2dd4bf,body:0x0f766e},
+};
+const FP_EXPR = {
+  seating:'😊',ordering:'🙂',waiting_order:'😤',waiting_food:'😒',
+  cooking:'😤',waiting_delivery:'😋',delivering:'🏃',eating:'😋',
+  leaving:'😌',cleaning:'😤',dirty:'😑',empty:'',idle:'😐',waiting:'🙄',
+};
+const FP_SPEED=4.5, FP_ROT=2.0, FP_EYE=1.65, FP_INTERACT_D=2.4;
+
+let fpActive=false;
+let claudeApiKey=''; try{claudeApiKey=localStorage.getItem('fp-api-key')||'';}catch(e){}
+let fpR=null,fpS=null,fpCam=null,fpClk=null,fpAid=null;
+let fpYaw=0, fpKeys={}, fpCharsList=[], fpNearChar=null;
+let fpTalking=false, fpSpeechTO=null, fpActiveSC=null;
+let fpACtx=null, fpLastCK='', fpTblM={}, fpExprCache={};
+let fpCandleLights=[], fpFlickerT=0;
+
+function fpSetApiKey(v){claudeApiKey=v;try{localStorage.setItem('fp-api-key',v);}catch(e){}}
+
+function toggleFP(){fpActive?exitFP():enterFP();}
+
+function enterFP(){
+  if(typeof THREE==='undefined'){alert('Three.js failed to load. Check your internet connection.');return;}
+  fpActive=true;
+  $('fp-wrap').style.display='block';
+  $('btn-fp').className='tbtn on';
+  const apiInp=$('fp-api-key');
+  if(apiInp)apiInp.value=claudeApiKey;
+
+  const canvas=$('fp-canvas');
+  fpR=new THREE.WebGLRenderer({canvas,antialias:true});
+  fpR.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  fpR.setSize(window.innerWidth,window.innerHeight);
+  fpR.shadowMap.enabled=true;
+  fpR.setClearColor(0x09090f);
+
+  fpS=new THREE.Scene();
+  fpS.fog=new THREE.Fog(0x09090f,14,32);
+  fpCam=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.05,60);
+  fpCam.position.set(0,FP_EYE,6.5);
+  fpCam.rotation.order='YXZ';
+  fpCam.rotation.y=fpYaw;
+  fpClk=new THREE.Clock();
+  fpLastCK='';
+
+  fpBuildScene();
+  fpBuildTables();
+
+  document.addEventListener('keydown',fpKD);
+  document.addEventListener('keyup',fpKU);
+  window.addEventListener('resize',fpResize);
+  canvas.addEventListener('click',fpClick);
+  requestAnimationFrame(fpLoop);
+}
+
+function exitFP(){
+  fpActive=false;
+  if(fpAid){cancelAnimationFrame(fpAid);fpAid=null;}
+  document.removeEventListener('keydown',fpKD);
+  document.removeEventListener('keyup',fpKU);
+  window.removeEventListener('resize',fpResize);
+  const c=$('fp-canvas');
+  if(c)c.removeEventListener('click',fpClick);
+  for(const ch of fpCharsList){if(ch.mesh&&fpS)fpS.remove(ch.mesh);}
+  fpCharsList=[];fpTblM={};
+  if(fpR){fpR.dispose();fpR=null;}
+  fpS=null;fpCam=null;fpActiveSC=null;
+  $('fp-wrap').style.display='none';
+  $('fp-speech').style.display='none';
+  $('fp-interact').style.display='none';
+  $('btn-fp').className='tbtn';
+}
+
+function fpKD(e){
+  fpKeys[e.code]=true;
+  if(e.code==='Escape'){exitFP();return;}
+  if(e.code==='Space'){e.preventDefault();fpYumm();}
+  if(e.code==='KeyE'){fpTalkNearest();}
+}
+function fpKU(e){fpKeys[e.code]=false;}
+function fpResize(){
+  if(!fpR||!fpCam)return;
+  fpCam.aspect=window.innerWidth/window.innerHeight;
+  fpCam.updateProjectionMatrix();
+  fpR.setSize(window.innerWidth,window.innerHeight);
+}
+function fpLoop(){
+  if(!fpActive){fpAid=null;return;}
+  fpAid=requestAnimationFrame(fpLoop);
+  const dt=Math.min(fpClk.getDelta(),0.05);
+  fpFlickerT+=dt;
+  for(let i=0;i<fpCandleLights.length;i++){
+    const cl=fpCandleLights[i];
+    cl.intensity=1.1+Math.sin(fpFlickerT*9.1+i*2.3)*0.25+Math.sin(fpFlickerT*17.4+i*5.7)*0.12;
+  }
+  fpMove(dt);
+  fpUpdateChars(dt);
+  fpUpdateInteract();
+  fpR.render(fpS,fpCam);
+  fpUpdateSpeechPos();
+}
+
+// ---- HELPERS ----
+function fpBox(x,y,z,w,h,d,col){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));
+  m.position.set(x,y,z);fpS.add(m);return m;
+}
+function fpCheckerTex(c1,c2){
+  const cv=document.createElement('canvas');cv.width=cv.height=128;
+  const ct=cv.getContext('2d');
+  for(let y=0;y<128;y+=16)for(let x=0;x<128;x+=16){
+    ct.fillStyle=((x+y)/16%2===0)?c1:c2;ct.fillRect(x,y,16,16);
+  }
+  const t=new THREE.CanvasTexture(cv);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(11,13);return t;
+}
+function fpTextTex(txt,col,w,h){
+  const cv=document.createElement('canvas');cv.width=w||160;cv.height=h||32;
+  const ct=cv.getContext('2d');ct.clearRect(0,0,cv.width,cv.height);
+  ct.font=`bold ${Math.floor(cv.height*0.62)}px Courier New`;
+  ct.fillStyle=col||'#ffffff';ct.textAlign='center';ct.textBaseline='middle';
+  ct.fillText(txt,cv.width/2,cv.height/2);
+  return new THREE.CanvasTexture(cv);
+}
+function fpExprTex(e){
+  if(fpExprCache[e])return fpExprCache[e];
+  const cv=document.createElement('canvas');cv.width=cv.height=64;
+  const ct=cv.getContext('2d');ct.clearRect(0,0,64,64);
+  ct.font='42px serif';ct.textAlign='center';ct.textBaseline='middle';
+  ct.fillText(e||'😐',32,34);
+  const t=new THREE.CanvasTexture(cv);
+  fpExprCache[e]=t;return t;
+}
+function fpTablePos(i){
+  const n=tables.length;if(!n)return{x:0,z:0};
+  const cols=Math.min(n,COLS_MAX),rows=Math.ceil(n/cols);
+  const col=i%cols,row=Math.floor(i/cols);
+  return{x:(col-(cols-1)/2)*3.6,z:((rows-1)/2-row)*3.1-1.5};
+}
+
+// ---- SCENE ----
+function fpBuildScene(){
+  // Bright warm ambient — well-lit restaurant
+  fpS.add(new THREE.AmbientLight(0xffeedd,1.8));
+
+  // Ceiling pendant lights
+  for(const[x,z] of [[0,1],[-5,-2],[5,-2],[0,-5]]){
+    const pl=new THREE.PointLight(0xfff5e0,2.2,18);pl.position.set(x,3.8,z);fpS.add(pl);
+    const fix=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.18,0.2,6),new THREE.MeshLambertMaterial({color:0x18182e}));
+    fix.position.set(x,3.78,z);fpS.add(fix);
+  }
+  // Kitchen heat light
+  const kl=new THREE.PointLight(0xffaa55,2.8,18);kl.position.set(0,3.1,-10.5);fpS.add(kl);
+
+  // Wall sconces — amber glows on left & right walls
+  for(const sz of [2.5,-1.5,-6]){
+    for(const[sx,xOff] of [[-10.8,0.45],[10.8,-0.45]]){
+      const sl=new THREE.PointLight(0xffcc66,1.4,8);
+      sl.position.set(sx+xOff,2.35,sz);fpS.add(sl);
+      // Bracket arm
+      const brk=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.06,0.06),new THREE.MeshLambertMaterial({color:0x1c1c38}));
+      brk.position.set(sx+xOff*0.5,2.3,sz);fpS.add(brk);
+      // Shade cone (open bottom, emissive inside)
+      const shd=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.22,7,1,true),
+        new THREE.MeshLambertMaterial({color:0x1e1008,side:THREE.DoubleSide,emissive:new THREE.Color(0x4a2808),emissiveIntensity:0.8}));
+      shd.position.set(sx+xOff,2.32,sz);shd.rotation.x=Math.PI;fpS.add(shd);
+    }
+  }
+
+  // Floor — warm wood planks
+  const flM=new THREE.MeshLambertMaterial({map:fpCheckerTex('#2a1f14','#231a10')});
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(22,28),flM);
+  fl.rotation.x=-Math.PI/2;fl.position.set(0,0,-1.5);fpS.add(fl);
+  // Aisle runner strip
+  const run=new THREE.Mesh(new THREE.PlaneGeometry(1.6,20),new THREE.MeshLambertMaterial({color:0x1a1230}));
+  run.rotation.x=-Math.PI/2;run.position.set(0,0.001,0);fpS.add(run);
+
+  // Ceiling
+  const cl=new THREE.Mesh(new THREE.PlaneGeometry(22,28),new THREE.MeshLambertMaterial({color:0x1a1620,side:THREE.BackSide}));
+  cl.rotation.x=Math.PI/2;cl.position.set(0,4,-1.5);fpS.add(cl);
+  // Exposed ceiling beams
+  for(const bz of [2,-1.5,-5,-8.5]){
+    fpBox(0,3.88,bz,22,0.22,0.3,0x18151e);
+  }
+
+  // Walls
+  fpBox(0,2,-12.8,22,4,0.4,0x1e1c2a);   // back
+  fpBox(-11,2,-1.5,0.4,4,26,0x1c1a28);  // left
+  fpBox(11,2,-1.5,0.4,4,26,0x1c1a28);   // right
+  fpBox(0,2,11,22,4,0.4,0x1e1c2a);      // front
+  // Door opening
+  fpBox(-3.5,2,11,4,4,0.42,0x1e1c2a);
+  fpBox(3.5,2,11,4,4,0.42,0x1e1c2a);
+  fpBox(0,3.65,11,3.2,0.7,0.44,0x1e1c2a);
+  // Door frame trim
+  const dtm=new THREE.MeshLambertMaterial({color:0x14142c});
+  for(const[dx,dy,dz,dw,dh,dd] of [[-2.38,1.6,10.82,0.09,3.2,0.13],[2.38,1.6,10.82,0.09,3.2,0.13],[0,3.27,10.82,4.85,0.1,0.13]]){
+    const dm=new THREE.Mesh(new THREE.BoxGeometry(dw,dh,dd),dtm);dm.position.set(dx,dy,dz);fpS.add(dm);
+  }
+
+  // Wainscoting (lower panels)
+  fpBox(0,0.6,-12.6,21.4,1.2,0.08,0x241e38);        // back
+  fpBox(-10.82,0.6,-1.5,0.08,1.2,24.8,0x221c34);    // left
+  fpBox(10.82,0.6,-1.5,0.08,1.2,24.8,0x221c34);     // right
+  // Chair rail
+  fpBox(0,1.26,-12.6,21.4,0.05,0.11,0x38345a);
+  fpBox(-10.82,1.26,-1.5,0.11,0.05,24.8,0x38345a);
+  fpBox(10.82,1.26,-1.5,0.11,0.05,24.8,0x38345a);
+  // Baseboards
+  fpBox(0,0.06,-12.7,21.4,0.12,0.1,0x2a2440);
+  fpBox(-10.82,0.06,-1.5,0.1,0.12,24.8,0x2a2440);
+  fpBox(10.82,0.06,-1.5,0.1,0.12,24.8,0x2a2440);
+
+  // Framed paintings
+  // Left wall paintings (thin in x, wide in z)
+  const paintCols=[0x3a1050,0x104a2a,0x3a2a08,0x10103a];
+  for(const[pz,pc] of [[2,0],[-3,1],[-7,2]]){
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.72,0.96),new THREE.MeshLambertMaterial({color:0x1e1830}));
+    frame.position.set(-10.79,2.2,pz);fpS.add(frame);
+    const canvas=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.6,0.82),new THREE.MeshLambertMaterial({color:paintCols[pc%paintCols.length],emissive:new THREE.Color(paintCols[pc%paintCols.length]),emissiveIntensity:0.15}));
+    canvas.position.set(-10.78,2.2,pz);fpS.add(canvas);
+  }
+  // Right wall paintings
+  for(const[pz,pc] of [[-1,3],[4,0],[-5.5,2]]){
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.72,0.96),new THREE.MeshLambertMaterial({color:0x1e1830}));
+    frame.position.set(10.79,2.2,pz);fpS.add(frame);
+    const canvas=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.6,0.82),new THREE.MeshLambertMaterial({color:paintCols[pc%paintCols.length],emissive:new THREE.Color(paintCols[pc%paintCols.length]),emissiveIntensity:0.15}));
+    canvas.position.set(10.78,2.2,pz);fpS.add(canvas);
+  }
+  // Back wall paintings
+  for(const[px,pc] of [[-4.5,1],[4.5,3]]){
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.82,0.06),new THREE.MeshLambertMaterial({color:0x1e1830}));
+    frame.position.set(px,2.2,-12.6);fpS.add(frame);
+    const canvas=new THREE.Mesh(new THREE.BoxGeometry(0.92,0.68,0.04),new THREE.MeshLambertMaterial({color:paintCols[pc%paintCols.length],emissive:new THREE.Color(paintCols[pc%paintCols.length]),emissiveIntensity:0.15}));
+    canvas.position.set(px,2.2,-12.58);fpS.add(canvas);
+  }
+
+  // Corner plants
+  const leafM=new THREE.MeshLambertMaterial({color:0x1a4a1a});
+  const leafM2=new THREE.MeshLambertMaterial({color:0x1e5020});
+  for(const[plx,plz] of [[-9.2,9],[9.2,9],[-9.2,-7.5],[9.2,-7.5]]){
+    fpBox(plx,0.24,plz,0.52,0.48,0.52,0x2a1e30); // pot
+    for(const[ox,oy,oz,r] of [[0,0.72,0,0.42],[0.2,0.85,-0.12,0.28],[-0.16,0.8,0.14,0.24]]){
+      const pm=new THREE.Mesh(new THREE.SphereGeometry(r,7,6),ox===0?leafM:leafM2);
+      pm.position.set(plx+ox,oy,plz+oz);fpS.add(pm);
+    }
+  }
+
+  // Host stand / podium near entrance
+  fpBox(0,0.72,9.2,0.82,1.44,0.48,0x13132c);
+  fpBox(0,1.44,8.96,0.88,0.05,0.62,0x1c1c3a);
+  const podL=new THREE.PointLight(0x8888ff,0.28,3.2);podL.position.set(0,1.7,9.2);fpS.add(podL);
+  const ws=new THREE.Sprite(new THREE.SpriteMaterial({map:fpTextTex('✦ WELCOME ✦','#5050aa',140,24),transparent:true}));
+  ws.scale.set(2.4,0.44,1);ws.position.set(0,1.6,8.9);fpS.add(ws);
+
+  // Kitchen counter
+  fpBox(0,0.52,-9,20.5,1.04,0.75,0x2e2a45);
+  fpBox(0,1.02,-9,20.5,0.04,0.76,0x3a3655);
+  for(let x=-8;x<=8;x+=4){fpBox(x,0.97,-9,0.98,0.07,0.69,0x403c60);}
+  // LED strip under counter edge (blue-white)
+  const ledM=new THREE.MeshLambertMaterial({color:0x000818,emissive:new THREE.Color(0x003366),emissiveIntensity:1.8});
+  const led=new THREE.Mesh(new THREE.BoxGeometry(19.5,0.03,0.07),ledM);
+  led.position.set(0,0.02,-8.64);fpS.add(led);
+
+  // Kitchen ovens
+  for(const bx of [-7,0,7]){
+    fpBox(bx,1.6,-11.6,4.4,3.0,0.5,0x28243e);
+    fpBox(bx,1.1,-11.28,3.5,2.0,0.1,0x2e2a44);
+    for(const ox of [-0.7,0.7]){
+      const burnerMat=new THREE.MeshLambertMaterial({color:0x080816,emissive:new THREE.Color(count('cooking')>0?0x550900:0x000000),emissiveIntensity:1.2});
+      const bm=new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.27,0.05,8),burnerMat);
+      bm.position.set(bx+ox,2.15,-11.28);fpS.add(bm);bm.userData.isBurner=true;
+    }
+  }
+  // Exhaust hood over kitchen
+  fpBox(0,3.58,-11.1,20.5,0.32,2.1,0x0d0d28);
+  fpBox(0,3.4,-10.7,19.8,0.07,1.7,0x141432);
+  // Hood glow strip
+  const hoodM=new THREE.MeshLambertMaterial({color:0x0c0400,emissive:new THREE.Color(0x551a00),emissiveIntensity:1.4});
+  const hoodStrip=new THREE.Mesh(new THREE.BoxGeometry(19.4,0.03,0.1),hoodM);
+  hoodStrip.position.set(0,3.33,-10.1);fpS.add(hoodStrip);
+
+  // Shelf above counter
+  fpBox(0,2.5,-9.12,18,0.07,0.38,0x1c1c36);
+  // Shelf items (bottles / containers)
+  for(let sx=-7;sx<=7;sx+=1.5){
+    const h=0.24+Math.sin(sx*3.7)*0.08;
+    fpBox(sx,2.64+h/2,-9.08,0.17,h,0.16,0x0e0e24+(Math.abs(Math.round(sx))%4)*0x040406);
+  }
+
+  // KITCHEN neon sign
+  const ks=new THREE.Sprite(new THREE.SpriteMaterial({map:fpTextTex('[ KITCHEN ]','#7766ff',180,30),transparent:true}));
+  ks.scale.set(4.6,0.76,1);ks.position.set(0,3.32,-11.6);fpS.add(ks);
+  const knl=new THREE.PointLight(0x5544dd,0.38,5);knl.position.set(0,3.28,-11.3);fpS.add(knl);
+
+  // OPEN neon sign near entrance (right)
+  const openSp=new THREE.Sprite(new THREE.SpriteMaterial({map:fpTextTex('OPEN','#ff2266',80,28),transparent:true}));
+  openSp.scale.set(1.5,0.54,1);openSp.position.set(8.6,2.65,10.5);fpS.add(openSp);
+  const openL=new THREE.PointLight(0xff1155,0.32,3.2);openL.position.set(8.6,2.65,10.5);fpS.add(openL);
+
+  // Tonight's specials chalkboard (left of kitchen counter)
+  fpBox(-9,2.1,-12.62,2.2,1.6,0.06,0x1a1830);  // board frame
+  fpBox(-9,2.1,-12.6,2.0,1.45,0.05,0x0a0e0c);  // chalkboard surface
+  const specTex=fpTextTex("TONIGHT'S SPECIALS",'#c8e8b0',260,22);
+  const specSp=new THREE.Sprite(new THREE.SpriteMaterial({map:specTex,transparent:true}));
+  specSp.scale.set(2.0,0.38,1);specSp.position.set(-9,2.72,-12.5);fpS.add(specSp);
+  for(const[txt,yy] of [['· Duck Confit',2.44],['· Beef Tenderloin',2.2],['· Mushroom Risotto',1.96],['· Crème Brûlée',1.72]]){
+    const it=new THREE.Sprite(new THREE.SpriteMaterial({map:fpTextTex(txt,'#d4f0c0',200,18),transparent:true}));
+    it.scale.set(1.6,0.28,1);it.position.set(-9,yy,-12.5);fpS.add(it);
+  }
+  // Soft green reading light on specials board
+  const specL=new THREE.PointLight(0x88cc88,0.4,3.5);specL.position.set(-9,2.8,-12.2);fpS.add(specL);
+
+  // Night window — front wall above door (glowing blue-white, simulating outside)
+  fpBox(0,3.1,10.84,2.6,0.9,0.06,0x14142c);   // window frame
+  fpBox(0,3.1,10.85,2.3,0.72,0.04,0x0a1430); // glass (dark blue)
+  const winL=new THREE.PointLight(0x3355aa,0.5,6);winL.position.set(0,3.1,10.6);fpS.add(winL);
+  // Moon/stars sprite on the glass
+  const moonSp=new THREE.Sprite(new THREE.SpriteMaterial({map:fpTextTex('✦ ☽ ✦','#6688cc',100,24),transparent:true}));
+  moonSp.scale.set(1.2,0.35,1);moonSp.position.set(0,3.1,10.88);fpS.add(moonSp);
+
+  // Bar alcove — right side wall near entrance
+  fpBox(9.5,0.55,7.5,2.2,1.1,0.7,0x221c38);   // bar body
+  fpBox(9.5,1.12,7.5,2.2,0.04,0.72,0x2e2848); // bar top
+  // Bar stools (2)
+  for(const bsz of [7.1,7.9]){
+    fpBox(8.7,0.32,bsz,0.08,0.64,0.08,0x1e1a30);  // stool leg
+    fpBox(8.7,0.66,bsz,0.42,0.05,0.42,0x2a2250);  // stool seat
+  }
+  // Bottles on bar
+  for(let bx=8.8;bx<=10.1;bx+=0.45){
+    const bh=0.28+Math.sin(bx*7.3)*0.1;
+    fpBox(bx,1.12+bh/2,7.1,0.14,bh,0.14,0x0e1430+(Math.round(bx*10)%3)*0x041010);
+  }
+  // Bar light
+  const barL=new THREE.PointLight(0xffaa55,0.6,4);barL.position.set(9.5,1.6,7.5);fpS.add(barL);
+
+  // Table pendant lights (warm, with fabric shade)
+  for(let i=0;i<tables.length;i++){
+    const{x,z}=fpTablePos(i);
+    const tpl=new THREE.PointLight(0xfff0cc,1.6,8);tpl.position.set(x,2.65,z);fpS.add(tpl);
+    const cord=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,1.35,4),new THREE.MeshLambertMaterial({color:0x0c0c1e}));
+    cord.position.set(x,3.32,z);fpS.add(cord);
+    const shade=new THREE.Mesh(new THREE.ConeGeometry(0.24,0.32,8,1,true),
+      new THREE.MeshLambertMaterial({color:0x1e1024,side:THREE.DoubleSide,emissive:new THREE.Color(0x281428),emissiveIntensity:0.55}));
+    shade.position.set(x,2.58,z);shade.rotation.x=Math.PI;fpS.add(shade);
+  }
+}
+
+function fpBuildTables(){
+  fpTblM={};fpCandleLights=[];
+  for(let i=0;i<tables.length;i++){
+    const{x,z}=fpTablePos(i);
+    const g=new THREE.Group();g.position.set(x,0,z);
+    // Table top + edge
+    const ttM=new THREE.MeshLambertMaterial({color:0x3a3050});
+    const tt=new THREE.Mesh(new THREE.BoxGeometry(1.44,0.08,1.04),ttM);tt.position.y=0.76;g.add(tt);
+    const te=new THREE.Mesh(new THREE.BoxGeometry(1.46,0.03,1.06),new THREE.MeshLambertMaterial({color:0x48406a}));te.position.y=0.795;g.add(te);
+    // Tablecloth
+    const cloth=new THREE.Mesh(new THREE.BoxGeometry(1.36,0.015,0.96),
+      new THREE.MeshLambertMaterial({color:0x2a2450,emissive:new THREE.Color(0x18124a),emissiveIntensity:0.2}));
+    cloth.position.y=0.803;g.add(cloth);
+    // Legs
+    for(const[lx,lz] of [[-0.62,-0.42],[0.62,-0.42],[-0.62,0.42],[0.62,0.42]]){
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.042,0.72,7),new THREE.MeshLambertMaterial({color:0x2c2840}));
+      leg.position.set(lx,0.36,lz);g.add(leg);
+    }
+    // Chairs (4 sides) with cushions
+    for(const[cz,sign] of [[-0.85,-1],[0.85,1]]){
+      const seatM=new THREE.MeshLambertMaterial({color:0x322c50});
+      const cushM=new THREE.MeshLambertMaterial({color:0x3a2870});
+      // Seat
+      const seat=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.05,0.46),seatM);seat.position.set(0,0.46,cz);g.add(seat);
+      const cush=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.04,0.4),cushM);cush.position.set(0,0.495,cz);g.add(cush);
+      // Back
+      const back=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.44,0.05),seatM);back.position.set(0,0.7,cz+sign*(-0.2));g.add(back);
+      const backCush=new THREE.Mesh(new THREE.BoxGeometry(0.44,0.36,0.03),cushM);backCush.position.set(0,0.7,cz+sign*(-0.18));g.add(backCush);
+      // Legs
+      for(const[slx,slz] of [[-0.21,-0.2],[0.21,-0.2],[-0.21,0.2],[0.21,0.2]]){
+        const sl=new THREE.Mesh(new THREE.CylinderGeometry(0.024,0.024,0.46,4),new THREE.MeshLambertMaterial({color:0x28243c}));
+        sl.position.set(slx,0.23,cz+slz);g.add(sl);
+      }
+    }
+    // Candle on table
+    const candleBody=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.18,7),
+      new THREE.MeshLambertMaterial({color:0xe8e0d0}));
+    candleBody.position.set(0.28,0.898,0);g.add(candleBody);
+    const flame=new THREE.Mesh(new THREE.SphereGeometry(0.022,5,4),
+      new THREE.MeshLambertMaterial({color:0xffcc44,emissive:new THREE.Color(0xffaa22),emissiveIntensity:2.5}));
+    flame.position.set(0.28,0.998,0);g.add(flame);
+    // Candle point light (flickered in fpLoop)
+    const cl=new THREE.PointLight(0xffcc44,1.1,5);
+    cl.position.set(x+0.28,1.05,z);fpS.add(cl);
+    fpCandleLights.push(cl);
+    // Wine glasses (two)
+    for(const gx of [-0.3,0.3]){
+      const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.14,5),new THREE.MeshLambertMaterial({color:0x5a5880}));
+      stem.position.set(gx,0.878,0.22);g.add(stem);
+      const cup=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.014,0.07,7,1,true),new THREE.MeshLambertMaterial({color:0x6060a0,side:THREE.DoubleSide}));
+      cup.position.set(gx,0.945,0.22);g.add(cup);
+      const base=new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.038,0.008,7),new THREE.MeshLambertMaterial({color:0x5a5880}));
+      base.position.set(gx,0.804,0.22);g.add(base);
+    }
+    // State indicator sphere
+    const indMat=new THREE.MeshLambertMaterial({color:0x2d3748,emissive:new THREE.Color(0x2d3748),emissiveIntensity:0.9});
+    const ind=new THREE.Mesh(new THREE.SphereGeometry(0.065,8,8),indMat);ind.position.set(0,0.845,0);g.add(ind);
+    // Table number
+    const nsp=new THREE.Sprite(new THREE.SpriteMaterial({map:fpTextTex('T'+(i+1),'#4a4a7a',44,28),transparent:true}));
+    nsp.scale.set(0.42,0.28,1);nsp.position.set(-0.52,0.88,-0.42);g.add(nsp);
+    fpS.add(g);
+    fpTblM[i]={group:g,indMat};
+  }
+}
+
+// ---- CHARACTERS ----
+function fpGetDesired(){
+  const des=[];
+  for(let i=0;i<tables.length;i++){
+    const t=tables[i];const{x,z}=fpTablePos(i);
+    if(t.state==='empty')continue;
+    // Customers
+    const custSt=['seating','waiting_order','ordering','waiting_food','waiting_delivery','eating','leaving'];
+    if(t.party&&custSt.includes(t.state)){
+      const n=Math.min(t.party.size,4);
+      const offs=[[-0.32,-0.26],[0.32,-0.26],[-0.32,0.26],[0.32,0.26]];
+      for(let p=0;p<n;p++){
+        const[ox,oz]=offs[p];
+        if(t.state==='seating'){
+          const pr=t.dur>0?Math.min(1,t.timer/t.dur):1;
+          des.push({role:'customer',x:0+(x+ox)*pr,z:7+(z+oz-7)*pr,tid:i,ci:p,state:t.state});
+        } else if(t.state==='leaving'){
+          const pr=Math.min(1,t.timer/t.dur);
+          des.push({role:'customer',x:x+ox+pr*2.5,z:z+oz+pr*2.5,tid:i,ci:p,state:t.state,fade:1-pr*0.85});
+        } else {
+          des.push({role:'customer',x:x+ox,z:z+oz,tid:i,ci:p,state:t.state});
+        }
+      }
+    }
+    // Server
+    if(t.state==='ordering')des.push({role:'server',x:x+0.75,z:z,tid:i,ci:0,state:t.state});
+    if(t.state==='waiting_order')des.push({role:'server',x:x+0.75,z:z,tid:i,ci:0,state:'idle'});
+    if(t.state==='delivering'){
+      const pr=t.dur>0?Math.min(1,t.timer/t.dur):1;
+      des.push({role:'server',x:x,z:-8.3+(z-(-8.3))*pr,tid:i,ci:0,state:t.state});
+    }
+    // Cleaner
+    if(t.state==='cleaning')des.push({role:'cleaner',x:x,z:z,tid:i,ci:0,state:t.state});
+    // Receptionist during seating
+    if(t.state==='seating'){
+      const pr=t.dur>0?Math.min(1,t.timer/t.dur):1;
+      des.push({role:'receptionist',x:-0.6+(x-0.6)*pr,z:7+(z-7)*pr,tid:i,ci:1,state:t.state});
+    }
+  }
+  // Chefs in kitchen — wander side-to-side when idle
+  const nc=Math.min(cfg.chefs,5);
+  const chefXs=nc<=1?[0]:nc===2?[-3.5,3.5]:nc===3?[-5,0,5]:nc===4?[-7,-2.5,2.5,7]:[-8,-4,0,4,8];
+  const chefCooking=count('cooking')>0;
+  for(let c=0;c<nc;c++){
+    const baseX=chefXs[c]||0;
+    const wx=chefCooking?baseX:baseX+Math.sin(Date.now()*0.0004+c*2.1)*0.9;
+    des.push({role:'chef',x:wx,z:-10.3,tid:-1-c,ci:0,state:chefCooking?'cooking':'idle'});
+  }
+  // Queue at entrance
+  const nq=Math.min(arrQ.length,7);
+  for(let q=0;q<nq;q++)des.push({role:'customer',x:(q%3-1)*1.3,z:8.5+Math.floor(q/3)*-1.3,tid:-100-q,ci:0,state:'waiting'});
+  // Receptionist always at podium when not seating
+  if(!des.some(d=>d.role==='receptionist')){
+    const rpWP=[[0,8.8],[0.5,8.4],[-0.5,8.4],[0,8.2]];
+    const rp=rpWP[Math.floor(Date.now()/3500)%rpWP.length];
+    des.push({role:'receptionist',x:rp[0],z:rp[1],tid:-200,ci:0,state:'idle'});
+  }
+  // Server always visible — patrol aisle when not serving
+  if(!des.some(d=>d.role==='server')){
+    const sWP=[[0,5],[0,1],[1.5,-2],[-1.5,-2],[0,-5],[0,3]];
+    const sp=sWP[Math.floor(Date.now()/3000)%sWP.length];
+    des.push({role:'server',x:sp[0],z:sp[1],tid:-300,ci:0,state:'idle'});
+  }
+  // Cleaner wanders when not cleaning
+  if(!des.some(d=>d.role==='cleaner')){
+    const cWP=[[-5,4],[5,4],[-5,-1],[5,-1],[0,6],[-3,2],[3,2]];
+    const cp=cWP[Math.floor(Date.now()/4200)%cWP.length];
+    des.push({role:'cleaner',x:cp[0],z:cp[1],tid:-400,ci:0,state:'idle'});
+  }
+  return des;
+}
+
+function fpCreateChar(role,state){
+  const g=new THREE.Group();
+  const cc=FP_CC[role]||FP_CC.customer;
+  // Legs (tagged for walk animation)
+  const legMeshes=[];
+  for(const lx of [-0.1,0.1]){
+    const lm=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.54,7),new THREE.MeshLambertMaterial({color:0x1a1830}));
+    lm.position.set(lx,0.27,0);g.add(lm);legMeshes.push(lm);
+  }
+  g.userData.legs=legMeshes;
+  // Body
+  const bm=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.22,0.72,8),new THREE.MeshLambertMaterial({color:cc.body}));
+  bm.position.y=0.9;g.add(bm);
+  // Arms
+  for(const[ax,ry] of [[-0.27,-0.35],[0.27,0.35]]){
+    const am=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.5,6),new THREE.MeshLambertMaterial({color:cc.body}));
+    am.rotation.z=ry;am.position.set(ax,0.88,0);g.add(am);
+  }
+  // Head
+  const hm=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),new THREE.MeshLambertMaterial({color:cc.head}));
+  hm.position.y=1.47;g.add(hm);
+  // Expression sprite (billboard)
+  const exMat=new THREE.SpriteMaterial({map:fpExprTex(FP_EXPR[state]||'😐'),transparent:true,depthTest:false});
+  const exSp=new THREE.Sprite(exMat);exSp.scale.set(0.52,0.52,1);exSp.position.y=1.88;g.add(exSp);
+  g.userData={role,exMat,lastExpr:state};
+  fpAddHat3D(g,role);
+  return g;
+}
+
+function fpAddHat3D(g,role){
+  const wm=c=>new THREE.MeshLambertMaterial({color:c});
+  const glow=c=>new THREE.MeshLambertMaterial({color:c,emissive:new THREE.Color(c),emissiveIntensity:0.3});
+  function fm(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);g.add(m);return m;}
+  switch(role){
+    case 'chef':
+      fm(new THREE.CylinderGeometry(0.27,0.27,0.05,8),wm(0xf0f0f0),0,1.65,0);
+      fm(new THREE.CylinderGeometry(0.19,0.23,0.36,8),wm(0xffffff),0,1.87,0);
+      fm(new THREE.SphereGeometry(0.19,8,5,0,Math.PI*2,0,Math.PI*0.5),wm(0xfafafa),0,2.05,0);
+      break;
+    case 'server':
+      fm(new THREE.CylinderGeometry(0.27,0.27,0.04,8),wm(0x92400e),0,1.64,0);
+      fm(new THREE.CylinderGeometry(0.21,0.25,0.13,8),wm(0x78350f),0,1.71,0);
+      fm(new THREE.SphereGeometry(0.042,6,6),glow(0xf59e0b),0.17,1.77,0.16);
+      break;
+    case 'cleaner':{
+      const cm=new THREE.Mesh(new THREE.SphereGeometry(0.24,8,5,0,Math.PI*2,0,Math.PI*0.52),wm(0x1d4ed8));
+      cm.material.side=THREE.DoubleSide;cm.position.set(0,1.62,0);g.add(cm);
+      fm(new THREE.BoxGeometry(0.38,0.05,0.26),wm(0x1e40af),0,1.64,0.28);
+      fm(new THREE.CylinderGeometry(0.245,0.245,0.04,8),wm(0x3b82f6),0,1.64,0);
+      break;}
+    case 'receptionist':
+      fm(new THREE.CylinderGeometry(0.27,0.27,0.05,8),wm(0x166534),0,1.64,0);
+      fm(new THREE.CylinderGeometry(0.245,0.245,0.07,8),glow(0xf59e0b),0,1.71,0);
+      fm(new THREE.ConeGeometry(0.23,0.28,8),wm(0x15803d),0,1.91,0);
+      break;
+  }
+}
+
+function fpUpdateChars(dt){
+  dt=dt||0.016;
+  const des=fpGetDesired();
+  const newKey=des.map(d=>`${d.role}:${d.tid}:${d.ci}`).join('|');
+  if(newKey!==fpLastCK){
+    for(const c of fpCharsList)if(c.mesh&&fpS)fpS.remove(c.mesh);
+    fpCharsList=[];
+    for(const d of des){
+      const mesh=fpCreateChar(d.role,d.state);
+      // Spawn at target so they don't fly in from (0,0,0)
+      mesh.position.set(d.x,0,d.z);
+      fpS.add(mesh);fpCharsList.push({mesh,tid:d.tid,ci:d.ci,role:d.role,lastState:d.state});
+    }
+    fpLastCK=newKey;
+  }
+  const CSPD=3.2; // character walk speed units/sec
+  const walkT=Date.now()*0.007;
+  for(let i=0;i<des.length;i++){
+    const d=des[i],c=fpCharsList[i];if(!c)continue;
+    // Smooth lerp toward target
+    const cx=c.mesh.position.x, cz=c.mesh.position.z;
+    const ddx=d.x-cx, ddz=d.z-cz;
+    const dist=Math.hypot(ddx,ddz);
+    const moving=dist>0.04;
+    if(moving){
+      const step=Math.min(dist,CSPD*dt);
+      c.mesh.position.x+=ddx/dist*step;
+      c.mesh.position.z+=ddz/dist*step;
+      // Face direction of travel
+      c.mesh.rotation.y=Math.atan2(ddx,ddz);
+    } else {
+      c.mesh.position.x=d.x;c.mesh.position.z=d.z;
+      // Stationary: face player (except chefs face oven)
+      if(d.role!=='chef'){
+        const px=fpCam.position.x-d.x,pz=fpCam.position.z-d.z;
+        c.mesh.rotation.y=Math.atan2(px,pz);
+      }
+    }
+    // Bob
+    c.mesh.position.y=Math.sin(Date.now()*0.0016+i*0.85)*0.022;
+    // Leg swing when walking
+    if(c.mesh.userData.legs){
+      const swing=moving?Math.sin(walkT+i*1.3)*0.55:c.mesh.userData.legs[0].rotation.x*0.82;
+      c.mesh.userData.legs[0].rotation.x=swing;
+      c.mesh.userData.legs[1].rotation.x=-swing;
+    }
+    // Fade for leaving
+    if(d.fade!==undefined){c.mesh.traverse(ch=>{if(ch.isMesh&&ch.material){ch.material.transparent=true;ch.material.opacity=d.fade;}});}
+    // Update expression
+    if(c.lastState!==d.state){
+      c.lastState=d.state;
+      const expr=FP_EXPR[d.state]||'😐';
+      c.mesh.userData.exMat.map=fpExprTex(expr);
+      c.mesh.userData.exMat.needsUpdate=true;
+    }
+    c.mesh.userData.tid=d.tid;c.mesh.userData.role=d.role;
+  }
+  // Update table indicators
+  for(let i=0;i<tables.length;i++){
+    const tm=fpTblM[i];if(!tm)continue;
+    const col=new THREE.Color(STATE_COLOR[tables[i].state]||'#2d3748');
+    tm.indMat.color.set(col);tm.indMat.emissive.set(col);
+  }
+  // Update kitchen burner glow live
+  const cooking=count('cooking')>0;
+  fpS.traverse(obj=>{
+    if(obj.isMesh&&obj.userData.isBurner)
+      obj.material.emissive.setHex(cooking?0x550900:0x000000);
+  });
+}
+
+// ---- MOVEMENT ----
+function fpMove(dt){
+  if(fpKeys['ArrowLeft'])fpYaw+=FP_ROT*dt;
+  if(fpKeys['ArrowRight'])fpYaw-=FP_ROT*dt;
+  let mx=0,mz=0;
+  if(fpKeys['KeyW'])mz-=1;
+  if(fpKeys['KeyS'])mz+=1;
+  if(fpKeys['KeyA'])mx-=1;
+  if(fpKeys['KeyD'])mx+=1;
+  if(mx!==0||mz!==0){
+    const len=Math.sqrt(mx*mx+mz*mz);mx/=len;mz/=len;
+    const cos=Math.cos(fpYaw),sin=Math.sin(fpYaw);
+    const wx=mx*cos+mz*sin, wz=-mx*sin+mz*cos;
+    const nx=fpCam.position.x+wx*FP_SPEED*dt;
+    const nz=fpCam.position.z+wz*FP_SPEED*dt;
+    const bx=Math.max(-10.4,Math.min(10.4,nx));
+    const bz=Math.max(-11.4,Math.min(9.6,nz));
+    const cx=fpCollide(bx,fpCam.position.z)?fpCam.position.x:bx;
+    const cz=fpCollide(cx,bz)?fpCam.position.z:bz;
+    fpCam.position.x=cx;fpCam.position.z=cz;
+  }
+  fpCam.position.y=FP_EYE;
+  fpCam.rotation.order='YXZ';
+  fpCam.rotation.y=fpYaw;fpCam.rotation.x=0;
+}
+function fpCollide(x,z){
+  const R=0.38;
+  if(z<-8.25&&z>-9.85)return true; // kitchen counter
+  for(let i=0;i<tables.length;i++){
+    const{x:tx,z:tz}=fpTablePos(i);
+    if(Math.abs(x-tx)<0.88+R&&Math.abs(z-tz)<0.66+R)return true;
+  }
+  return false;
+}
+
+// ---- INTERACTION ----
+function fpUpdateInteract(){
+  fpNearChar=null;let minD=FP_INTERACT_D;
+  for(const c of fpCharsList){
+    if(!c.mesh)continue;
+    const dx=fpCam.position.x-c.mesh.position.x;
+    const dz=fpCam.position.z-c.mesh.position.z;
+    const d=Math.sqrt(dx*dx+dz*dz);
+    if(d<minD){minD=d;fpNearChar=c;}
+  }
+  const hint=$('fp-interact');
+  if(hint){
+    hint.style.display=fpNearChar?'block':'none';
+    if(fpNearChar)hint.textContent=`[E] Talk to ${fpNearChar.role}`;
+  }
+}
+
+function fpClick(e){
+  if(!fpCam||!fpCharsList.length)return;
+  const mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
+  const ray=new THREE.Raycaster();ray.setFromCamera(mouse,fpCam);
+  const objs=[];
+  for(const c of fpCharsList)c.mesh.traverse(ch=>{if(ch.isMesh){ch.userData._cr=c;objs.push(ch);}});
+  const hits=ray.intersectObjects(objs,false);
+  if(hits.length>0){const ref=hits[0].object.userData._cr;if(ref){fpNearChar=ref;fpTalkTo(ref);}}
+}
+
+function fpTalkNearest(){fpNearChar&&fpTalkTo(fpNearChar);}
+
+async function fpTalkTo(char){
+  if(fpTalking)return;fpTalking=true;
+  fpShowSpeech(char,'...',true);
+  const ti=char.tid;
+  let ctx2='';
+  const roleDesc={chef:'a chef in the kitchen',server:'a waiter/server',cleaner:'a table cleaner',receptionist:'the front-of-house receptionist',customer:'a restaurant customer'}[char.role]||char.role;
+  if(ti>=0&&tables[ti]){
+    const t=tables[ti];
+    ctx2=`Table ${ti+1}. State: ${t.state}. Satisfaction: ${Math.round(t.sat||100)}%. In this state for ${Math.round(t.timer)}s. Restaurant sat: ${Math.round(kpi.sat)}%, quality: ${Math.round(kpi.qual)}%, ${count('waiting_food')} orders queued.`;
+  } else if(char.role==='chef'){
+    ctx2=`Kitchen. Meals cooking: ${count('cooking')}, orders waiting: ${count('waiting_food')}, quality: ${Math.round(kpi.qual)}%, ${cfg.chefs} chef(s) on duty.`;
+  } else if(ti<=-100){
+    ctx2=`Waiting at entrance. ${arrQ.length} parties in queue. ${tables.filter(t=>t.party).length}/${tables.length} tables occupied.`;
+  }
+  if(!claudeApiKey){
+    const fb={
+      chef:{
+        cooking:["Fire's up — don't rush me!","Two more minutes on that special.","The heat in here is no joke right now.","Don't let that sauce reduce too far!"],
+        idle:["Quiet kitchen, happy kitchen.","Prepping mise en place — don't mind me.","Anyone seen my thermometer?","I could eat. Just saying.","We're almost out of the halibut, heads up."],
+        default:["Quality first, always.","That sauce needs another sixty seconds.","Tell the floor the duck is sold out."]
+      },
+      server:{
+        ordering:["The duck confit is incredible tonight.","Our specials board — right there.","I'd personally recommend the risotto.","Can I start you with something to drink?"],
+        delivering:["Hot plate, coming through!","Enjoy — let me know if you need anything.","Order up! Careful, the plate is hot."],
+        idle:["Just wave if you need me.","Six tables tonight — staying on my toes.","Kitchen's a bit backed up, bear with us.","Can I grab anyone a refill?","Have you tried the dessert menu yet?"],
+        default:["On it, right away!","Absolutely, no problem.","Let me check on that for you."]
+      },
+      cleaner:{
+        cleaning:["Almost got this table sorted.","Spill? No problem, I've seen worse.","Fresh setup in just a moment.","This one needed a good scrub, I'll be honest."],
+        idle:["Always something to tidy.","Never a dull moment in hospitality.","I take pride in a clean floor.","You'd be amazed what people leave behind.","Clean room, clear mind — that's my motto."],
+        default:["Just keeping things running.","Excuse me while I squeeze past.","Mind your step, just mopped."]
+      },
+      receptionist:{
+        seating:["Right this way, your table is ready!","Welcome in! Lovely to have you.","Party of two? Follow me please.","Watch your step — right through here."],
+        idle:["Busy night tonight!","Walk-in or reservation?","We might have a short wait, ten minutes.","Let me check what we have available.","Lovely evening to dine out, isn't it?"],
+        default:["Welcome! How can I help?","Enjoy your evening with us!","Come back anytime!"]
+      },
+      customer:{
+        waiting_food:["My food is taking forever...","Could really use some water right now.","Hope this is worth the wait.","Is the kitchen backed up tonight?","Smells amazing from over there though."],
+        eating:["Oh wow, this is seriously good.","The atmosphere in here is great.","I'll definitely be coming back.","Best mushroom risotto I've had in years.","Tell the chef this is incredible."],
+        waiting_order:["Has anyone taken our order yet?","What do you recommend?","I'll have whatever looks good.","The menu is huge, honestly."],
+        leaving:["Lovely evening, thank you!","We'll be back next week for sure.","Great food — a bit slow, but worth it.","Tell the chef we loved everything."],
+        waiting:["How long's the wait?","We had a reservation... I think?","At least it smells amazing in here.","I hope they have the pasta tonight."],
+        default:["Could use some water.","Smells incredible in here!","Is the manager around?","I love this place."]
+      }
+    };
+    const role=char.role||'customer';
+    const stateLines=fb[role]?.[char.lastState]||fb[role]?.default||['Hello there!'];
+    setTimeout(()=>{fpShowSpeech(char,stateLines[Math.floor(Math.random()*stateLines.length)]);fpTalking=false;},400);
+    return;
+  }
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':claudeApiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:60,
+        system:`You are ${roleDesc} in a busy pixel-art restaurant simulation. Stay in character. Respond in 1 short punchy sentence, max 14 words. Context: ${ctx2}`,
+        messages:[{role:'user',content:'A guest approaches and greets you.'}]})
+    });
+    const data=await resp.json();
+    fpShowSpeech(char,data.content?.[0]?.text||'Hello!');
+  }catch(err){
+    fpShowSpeech(char,`Hi! I'm the ${char.role}. ${err.message?.slice(0,30)||''}`);
+  }
+  fpTalking=false;
+}
+
+function fpShowSpeech(char,text,loading){
+  fpActiveSC=char;
+  const el=$('fp-speech');if(!el)return;
+  if(fpSpeechTO)clearTimeout(fpSpeechTO);
+  el.style.display='block';
+  el.innerHTML=`<div class="fp-bubble"><div class="fp-bubble-role">${(char.role||'').toUpperCase()}</div><span class="${loading?'fp-bubble-loading':''}">${text}</span></div>`;
+  if(!loading)fpSpeechTO=setTimeout(()=>{el.style.display='none';fpActiveSC=null;},7000);
+}
+function fpUpdateSpeechPos(){
+  if(!fpActiveSC||!fpActiveSC.mesh||!fpCam)return;
+  const el=$('fp-speech');if(!el||el.style.display==='none')return;
+  const wp=new THREE.Vector3();fpActiveSC.mesh.getWorldPosition(wp);wp.y+=2.2;
+  const proj=wp.clone().project(fpCam);
+  if(proj.z>1){el.style.display='none';fpActiveSC=null;return;}
+  el.style.left=Math.min(window.innerWidth-230,Math.max(5,(proj.x*.5+.5)*window.innerWidth-110))+'px';
+  el.style.top=Math.min(window.innerHeight-90,Math.max(50,(-proj.y*.5+.5)*window.innerHeight-60))+'px';
+}
+
+// ---- YUMM ----
+function fpYumm(){
+  if(!fpACtx)fpACtx=new(window.AudioContext||window.webkitAudioContext)();
+  const a=fpACtx,now=a.currentTime;
+  [[220,280,200,0.18],[330,370,300,0.11],[440,490,400,0.07]].forEach(([f0,f1,f2,g],i)=>{
+    const osc=a.createOscillator(),gain=a.createGain();
+    osc.connect(gain);gain.connect(a.destination);
+    osc.type='sine';
+    const t=now+i*0.04;
+    osc.frequency.setValueAtTime(f0,t);osc.frequency.setValueAtTime(f1,t+0.1);osc.frequency.setValueAtTime(f2,t+0.35);
+    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(g,t+0.06);gain.gain.setValueAtTime(g,t+0.28);gain.gain.exponentialRampToValueAtTime(0.001,t+0.55);
+    osc.start(t);osc.stop(t+0.55);
+  });
+  const el=$('fp-yumm');if(!el)return;
+  el.style.display='block';el.style.opacity='1';el.style.transform='translateX(-50%) scale(1.35)';el.style.transition='';
+  setTimeout(()=>{
+    el.style.transition='opacity .5s ease,transform .5s ease';
+    el.style.opacity='0';el.style.transform='translateX(-50%) scale(0.7)';
+    setTimeout(()=>{el.style.display='none';el.style.transition='';},500);
+  },950);
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+window.addEventListener('load', () => {
+  initTables();
+  nextArrival = rnd(20,50);
+  simRunning = true;
+  intervalId = setInterval(tick, C.TICK_MS);
+  requestAnimationFrame(renderLoop);
+  refreshUI();
+});
+</script>
+</body>
+</html>
